@@ -6,16 +6,15 @@ import {
   FolderArchive,
   Home,
   Info,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
   Plus,
   RotateCcw,
-  Shield,
   X,
 } from 'lucide-react';
 import { AgencyStaff } from '../models/AgencyStaff';
-import { StaffRole } from '../models/types';
 
 export type AppView =
   | 'home'
@@ -36,15 +35,6 @@ interface AppShellProps {
   signingIn: boolean;
   children: React.ReactNode;
 }
-
-const VIEW_LABELS: Record<AppView, string> = {
-  home: 'Home',
-  overview: 'Agency Overview',
-  'new-request': 'New Service Request',
-  'track-status': 'Application & Case Tracking',
-  records: 'Records, Releases & Admin',
-  about: 'About Us',
-};
 
 export function GoogleMark() {
   return (
@@ -80,8 +70,7 @@ export function AppShell({
   signingIn,
   children,
 }: AppShellProps) {
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const isApprovedStaff = activeStaff?.isActiveStaff() ?? false;
@@ -89,315 +78,418 @@ export function AppShell({
 
   const navItems: {
     id: AppView;
+    code: string;
     label: string;
+    shortLabel: string;
     icon: typeof Home;
     requiresStaff?: boolean;
     badge?: number;
   }[] = [
-    { id: 'home', label: 'Home', icon: Home },
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard, requiresStaff: true },
-    { id: 'new-request', label: 'New Request', icon: FilePlus2, requiresStaff: true },
-    { id: 'track-status', label: 'Track Status', icon: ClipboardList, requiresStaff: true },
+    { id: 'home', code: '01', label: 'Home', shortLabel: 'Home', icon: Home },
+    { id: 'overview', code: '02', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, requiresStaff: true },
+    { id: 'new-request', code: '03', label: 'New Request', shortLabel: 'New', icon: FilePlus2, requiresStaff: true },
+    { id: 'track-status', code: '04', label: 'Track Status', shortLabel: 'Track', icon: ClipboardList, requiresStaff: true },
     {
       id: 'records',
+      code: '05',
       label: isAdmin ? 'Records & Admin' : 'Records & Releases',
+      shortLabel: isAdmin ? 'Admin' : 'Records',
       icon: FolderArchive,
       requiresStaff: true,
       badge: isAdmin && pendingUsersCount > 0 ? pendingUsersCount : undefined,
     },
-    { id: 'about', label: 'About Us', icon: Info },
+    { id: 'about', code: '06', label: 'About Us', shortLabel: 'About', icon: Info },
   ];
 
   const visibleNavItems = navItems.filter((item) => !item.requiresStaff || isApprovedStaff);
 
-  const handleToggleMenu = () => {
-    if (window.innerWidth < 1024) {
-      setMobileDrawerOpen((prev) => !prev);
-    } else {
-      setDesktopSidebarOpen((prev) => !prev);
-    }
-  };
-
   const handleSelectNav = (view: AppView) => {
     onNavigate(view);
-    setMobileDrawerOpen(false);
+    setDrawerOpen(false);
   };
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#0F213B] border-r border-[#233554] select-none">
-      <div className="px-5 py-5 border-b border-[#233554]">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-md bg-[#FACC15] text-[#0A192F] flex items-center justify-center shrink-0">
-            <Shield className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <p className="font-display text-sm font-bold text-white truncate">
-              City Public Services
-            </p>
-            <p className="text-xs text-slate-300 truncate">
-              Civil Records & Licensing
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Primary Navigation">
-        {visibleNavItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeView === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelectNav(item.id)}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] ${
-                isActive
-                  ? 'bg-[#FACC15] text-[#0A192F] font-semibold'
-                  : 'text-slate-200 hover:bg-[#173054] hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {item.badge !== undefined && (
-                <span
-                  className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded tabular-nums ${
-                    isActive
-                      ? 'bg-[#0A192F] text-[#FACC15]'
-                      : 'bg-[#FACC15] text-[#0A192F]'
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="p-4 border-t border-[#233554] space-y-3 bg-[#0A192F]/60">
-        {activeStaff ? (
-          <>
-            <div className="flex items-center gap-2.5">
-              {activeStaff.photoURL ? (
-                <img
-                  src={activeStaff.photoURL}
-                  alt={activeStaff.displayName}
-                  referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-md object-cover border border-[#233554] shrink-0"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-md bg-[#173054] border border-[#233554] text-[#FACC15] flex items-center justify-center text-xs font-bold shrink-0">
-                  {activeStaff.displayName.charAt(0).toUpperCase()}
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-white truncate">
-                  {activeStaff.displayName}
-                </p>
-                <p className="text-[11px] font-medium text-[#FACC15] truncate">
-                  {activeStaff.getRoleLabel()}
-                </p>
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-400 truncate">
-              {activeStaff.email}
-            </p>
-
-            <div className="pt-2 border-t border-[#233554] space-y-1.5">
-              {activeStaff.isAdmin() && (
-                <>
-                  {!confirmReset ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(true)}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:text-white hover:bg-[#173054] rounded-md transition-colors whitespace-nowrap"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Reset Sample Records</span>
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-2 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await onResetData();
-                          setConfirmReset(false);
-                        }}
-                        className="flex-1 px-2.5 py-1.5 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md transition-colors whitespace-nowrap"
-                      >
-                        Confirm Reset
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmReset(false)}
-                        className="px-2.5 py-1.5 text-xs font-medium text-slate-200 bg-[#112240] border border-[#233554] hover:bg-[#173054] rounded-md transition-colors whitespace-nowrap"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-[#173054] rounded-md transition-colors whitespace-nowrap"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sign Out</span>
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="space-y-2.5">
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Sign in with your agency Google account to process requests and manage records.
-            </p>
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={onGoogleSignIn}
-              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-[#0A192F] bg-white hover:bg-slate-100 disabled:opacity-60 rounded-md transition-colors whitespace-nowrap"
-            >
-              <GoogleMark />
-              <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#0A192F] text-white">
-      {/* Top Bar */}
-      <header className="no-print sticky top-0 z-30 h-16 bg-[#0F213B] border-b border-[#233554] px-4 lg:px-6 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={handleToggleMenu}
-            aria-label="Toggle navigation menu"
-            aria-expanded={desktopSidebarOpen || mobileDrawerOpen}
-            className="w-10 h-10 inline-flex items-center justify-center rounded-md text-slate-200 hover:bg-[#173054] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] shrink-0"
-          >
-            <Menu className="w-5 h-5" aria-hidden="true" />
-          </button>
+    <div className="min-h-dvh flex flex-col text-white">
+      {/* Primary Editorial Masthead & Horizontal Command Rail */}
+      <header className="no-print sticky top-0 z-30 bg-[#071326]/95 backdrop-blur-md border-b border-[#1C345E]">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          {/* Left: Hamburger Drawer + Seal & Brand */}
+          <div className="flex items-center gap-3 min-w-0">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setDrawerOpen((prev) => !prev)}
+              aria-label="Open agency navigation drawer"
+              aria-expanded={drawerOpen}
+              className="w-9 h-9 inline-flex items-center justify-center border border-[#1C345E] bg-[#09172E] text-slate-200 hover:border-[#FACC15] hover:text-[#FACC15] rounded-[2px] transition-colors shrink-0"
+            >
+              <Menu className="w-4 h-4" aria-hidden="true" />
+            </motion.button>
 
-          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => onNavigate('home')}
-              className="font-display text-lg font-bold tracking-tight text-white hover:text-[#FACC15] transition-colors whitespace-nowrap shrink-0"
+              className="flex items-center gap-2.5 text-left group shrink-0"
             >
-              CivicDesk
+              <div className="w-8 h-8 bg-[#FACC15] text-[#050E1D] flex items-center justify-center rounded-[2px] transition-transform duration-150 group-hover:scale-105">
+                <Landmark className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div>
+                <span className="font-serif text-lg sm:text-xl font-bold tracking-tight text-white block leading-none">
+                  CivicDesk
+                </span>
+                <span className="font-mono text-[9px] tracking-[0.16em] uppercase text-[#FACC15] block mt-0.5">
+                  Registry &amp; Operations
+                </span>
+              </div>
             </button>
-            <span className="text-[#233554] hidden sm:inline" aria-hidden="true">
-              /
-            </span>
-            <span className="text-sm font-medium text-slate-300 truncate hidden sm:inline">
-              {VIEW_LABELS[activeView]}
-            </span>
           </div>
-        </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          {!activeStaff ? (
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={onGoogleSignIn}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-60 rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
-            >
-              <GoogleMark />
-              <span>{signingIn ? 'Connecting...' : 'Sign in with Google'}</span>
-            </button>
-          ) : !isApprovedStaff ? (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md transition-colors whitespace-nowrap shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Sign Out</span>
-            </button>
-          ) : activeView !== 'new-request' ? (
-            <button
-              type="button"
-              onClick={() => onNavigate('new-request')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>New Service Request</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onNavigate('track-status')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md transition-colors whitespace-nowrap shrink-0"
-            >
-              <ClipboardList className="w-4 h-4" aria-hidden="true" />
-              <span>Track Applications</span>
-            </button>
-          )}
+          {/* Center: Desktop Horizontal Institutional Navigation Rail */}
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden lg:flex items-stretch h-full gap-1"
+          >
+            {visibleNavItems.map((item) => {
+              const isActive = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectNav(item.id)}
+                  className={`relative px-3.5 h-full inline-flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                    isActive
+                      ? 'text-[#FACC15] font-semibold'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <span className="font-mono text-[10px] text-slate-400">
+                    {item.code}
+                  </span>
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && (
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-[#FACC15] text-[#050E1D] rounded-[2px] tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+                  {isActive && (
+                    <motion.span
+                      layoutId="masthead-active-rule"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute bottom-0 inset-x-2 h-[2px] bg-[#FACC15]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Contextual Primary Action */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {!activeStaff ? (
+              <motion.button
+                type="button"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                disabled={signingIn}
+                onClick={onGoogleSignIn}
+                className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-60 rounded-[2px] transition-colors whitespace-nowrap"
+              >
+                <GoogleMark />
+                <span className="hidden sm:inline">
+                  {signingIn ? 'Connecting...' : 'Sign in with Google'}
+                </span>
+                <span className="sm:hidden">{signingIn ? '...' : 'Sign in'}</span>
+              </motion.button>
+            ) : !isApprovedStaff ? (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={onSignOut}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white border border-[#1C345E] bg-[#09172E] hover:border-[#FACC15] rounded-[2px] transition-colors whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sign Out</span>
+              </motion.button>
+            ) : (
+              <div className="flex items-center gap-2">
+                {activeView !== 'new-request' ? (
+                  <motion.button
+                    type="button"
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => onNavigate('new-request')}
+                    className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">File Application</span>
+                    <span className="sm:hidden">New</span>
+                  </motion.button>
+                ) : (
+                  <motion.button
+                    type="button"
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => onNavigate('track-status')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white border border-[#1C345E] bg-[#09172E] hover:border-[#FACC15] rounded-[2px] transition-colors whitespace-nowrap"
+                  >
+                    <ClipboardList className="w-3.5 h-3.5 text-[#FACC15]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Case Tracker</span>
+                    <span className="sm:hidden">Track</span>
+                  </motion.button>
+                )}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={onSignOut}
+                  title={`Sign out (${activeStaff.email})`}
+                  aria-label="Sign out"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-200 border border-[#1C345E] bg-[#09172E] hover:border-[#FACC15] hover:text-[#FACC15] rounded-[2px] transition-colors whitespace-nowrap"
+                >
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden xl:inline">Sign Out</span>
+                </motion.button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      <div className="flex-1 flex min-h-0 relative">
-        {/* Desktop Collapsible Sidebar */}
-        <aside
-          className={`no-print hidden lg:block shrink-0 transition-[width] duration-200 ease-out overflow-hidden ${
-            desktopSidebarOpen ? 'w-[260px]' : 'w-0'
-          }`}
-        >
-          <div className="w-[260px] h-[calc(100vh-4rem)] sticky top-16">
-            {sidebarContent}
-          </div>
-        </aside>
-
-        {/* Mobile / Tablet Animated Slide-over Drawer */}
-        <AnimatePresence>
-          {mobileDrawerOpen && (
-            <div className="no-print lg:hidden fixed inset-0 z-40 flex">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="fixed inset-0 bg-[#040C18]/70 backdrop-blur-[1px]"
-                onClick={() => setMobileDrawerOpen(false)}
-                aria-hidden="true"
-              />
-              <motion.div
-                initial={{ x: -272 }}
-                animate={{ x: 0 }}
-                exit={{ x: -272 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="relative z-50 w-[272px] max-w-[85vw] h-full bg-[#0F213B] shadow-2xl flex flex-col"
-              >
-                <div className="absolute top-3 right-3 z-10">
+      {/* Slide-out Dossier Drawer (All devices via Hamburger Menu) */}
+      <AnimatePresence>
+        {drawerOpen && (
+          <div className="no-print fixed inset-0 z-50 flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-[#02060D]/80 backdrop-blur-[2px]"
+              onClick={() => setDrawerOpen(false)}
+              aria-hidden="true"
+            />
+            <motion.aside
+              initial={{ x: -300 }}
+              animate={{ x: 0 }}
+              exit={{ x: -300 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="relative z-50 w-[300px] max-w-[86vw] h-full bg-[#071326] border-r border-[#1C345E] flex flex-col justify-between shadow-2xl"
+            >
+              <div>
+                <div className="px-5 py-5 border-b border-[#1C345E] flex items-center justify-between">
+                  <div>
+                    <p className="font-mono text-[10px] tracking-[0.16em] text-[#FACC15] uppercase">
+                      Navigation Index
+                    </p>
+                    <p className="font-serif text-lg font-bold text-white mt-0.5">
+                      CivicDesk Bureau
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setMobileDrawerOpen(false)}
+                    onClick={() => setDrawerOpen(false)}
                     aria-label="Close navigation menu"
-                    className="w-9 h-9 inline-flex items-center justify-center rounded-md text-slate-300 hover:bg-[#173054] hover:text-white"
+                    className="w-8 h-8 inline-flex items-center justify-center border border-[#1C345E] text-slate-300 hover:border-[#FACC15] hover:text-white rounded-[2px]"
                   >
                     <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
-                {sidebarContent}
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
 
-        {/* Main Screen Viewport */}
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
-          <div className="max-w-[1200px] mx-auto">{children}</div>
-        </main>
-      </div>
+                <nav className="p-3 space-y-1" aria-label="Drawer Navigation">
+                  {visibleNavItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeView === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectNav(item.id)}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm rounded-[2px] border transition-colors ${
+                          isActive
+                            ? 'bg-[#FACC15] text-[#050E1D] border-[#FACC15] font-semibold'
+                            : 'text-slate-200 border-transparent hover:bg-[#0F2242] hover:border-[#1C345E]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`font-mono text-[10px] ${
+                              isActive ? 'text-[#050E1D]/70' : 'text-slate-400'
+                            }`}
+                          >
+                            {item.code}
+                          </span>
+                          <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.badge !== undefined && (
+                          <span
+                            className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] tabular-nums ${
+                              isActive
+                                ? 'bg-[#050E1D] text-[#FACC15]'
+                                : 'bg-[#FACC15] text-[#050E1D]'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+
+              {/* Drawer Footer: Staff Profile & Admin Reset */}
+              <div className="p-4 border-t border-[#1C345E] bg-[#050E1D] space-y-3">
+                {activeStaff ? (
+                  <>
+                    <div className="flex items-center gap-2.5">
+                      {activeStaff.photoURL ? (
+                        <img
+                          src={activeStaff.photoURL}
+                          alt={activeStaff.displayName}
+                          referrerPolicy="no-referrer"
+                          className="w-9 h-9 rounded-[2px] object-cover border border-[#1C345E] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-[2px] bg-[#0F2242] border border-[#1C345E] text-[#FACC15] flex items-center justify-center text-xs font-bold shrink-0">
+                          {activeStaff.displayName.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-white truncate">
+                          {activeStaff.displayName}
+                        </p>
+                        <p className="font-mono text-[10px] uppercase tracking-wider text-[#FACC15] truncate">
+                          {activeStaff.getRoleLabel()}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="font-mono text-[11px] text-slate-400 truncate">
+                      {activeStaff.email}
+                    </p>
+
+                    <div className="pt-2 border-t border-[#1C345E] space-y-1.5">
+                      {activeStaff.isAdmin() && (
+                        <>
+                          {!confirmReset ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmReset(true)}
+                              className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:text-[#FACC15] hover:bg-[#09172E] rounded-[2px] transition-colors"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Reset Sample Records</span>
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-2 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await onResetData();
+                                  setConfirmReset(false);
+                                }}
+                                className="flex-1 px-2.5 py-1.5 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px]"
+                              >
+                                Confirm Reset
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmReset(false)}
+                                className="px-2.5 py-1.5 text-xs font-medium text-slate-200 border border-[#1C345E] hover:bg-[#09172E] rounded-[2px]"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDrawerOpen(false);
+                          onSignOut();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-[#09172E] rounded-[2px] transition-colors"
+                      >
+                        <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onGoogleSignIn();
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-60 rounded-[2px]"
+                  >
+                    <GoogleMark />
+                    <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
+                  </button>
+                )}
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Content Canvas */}
+      <main className="flex-1 min-w-0 px-3.5 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8 pb-24 lg:pb-12">
+        <div className="max-w-[1440px] mx-auto">{children}</div>
+      </main>
+
+      {/* Mobile & Tablet Bottom Architectural Dock */}
+      <nav
+        aria-label="Mobile Quick Navigation"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#071326]/95 backdrop-blur-md border-t border-[#1C345E] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div
+          className="grid items-stretch h-16 max-w-2xl mx-auto"
+          style={{
+            gridTemplateColumns: `repeat(${visibleNavItems.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {visibleNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectNav(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-1 px-1 transition-colors ${
+                  isActive ? 'text-[#FACC15]' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="mobile-dock-rule"
+                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                    className="absolute top-0 inset-x-2 h-[2px] bg-[#FACC15]"
+                    aria-hidden="true"
+                  />
+                )}
+                <div className="relative">
+                  <Icon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
+                  {item.badge !== undefined && (
+                    <span className="absolute -top-1.5 -right-2.5 px-1 min-w-[14px] h-[14px] text-[9px] font-mono font-bold bg-[#FACC15] text-[#050E1D] rounded-[2px] flex items-center justify-center tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] sm:text-[11px] font-medium truncate max-w-full">
+                  {item.shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

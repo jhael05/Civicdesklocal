@@ -156,9 +156,9 @@ export default function App() {
 
   if (!snapshot.authReady) {
     return (
-      <div className="min-h-screen bg-[#0A192F] text-white flex items-center justify-center p-6">
-        <div className="bg-[#112240] border border-[#233554] rounded-md px-6 py-5 text-sm text-slate-200">
-          Initializing CivicDesk portal...
+      <div className="min-h-dvh bg-[#050E1D] text-white flex items-center justify-center p-6">
+        <div className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] px-6 py-5 font-mono text-xs uppercase tracking-wider text-slate-200">
+          Initializing CivicDesk Portal...
         </div>
       </div>
     );

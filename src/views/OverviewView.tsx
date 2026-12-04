@@ -32,179 +32,250 @@ export function OverviewView({
   const activeQueue = recentRequests.filter((r) => r.isActive()).slice(0, 6);
   const reviewQueueCount = summary.pendingCount + summary.underReviewCount;
 
+  const kpis = [
+    {
+      index: '01',
+      label: 'Active Requests',
+      value: summary.activeRequests,
+      valueClass: 'text-white',
+      sub: 'Currently in pipeline',
+    },
+    {
+      index: '02',
+      label: 'Pending & Review',
+      value: reviewQueueCount,
+      valueClass: 'text-[#FACC15]',
+      sub: `${summary.pendingCount} Pending · ${summary.underReviewCount} Review`,
+    },
+    {
+      index: '03',
+      label: 'Approved for Pickup',
+      value: summary.approvedCount,
+      valueClass: 'text-emerald-300',
+      sub: 'Awaiting citizen claim',
+    },
+    {
+      index: '04',
+      label: 'Completed Releases',
+      value: summary.releasedCount,
+      valueClass: 'text-white',
+      sub: `Fees: ${formatCurrency(summary.totalCollectedFees)}`,
+    },
+  ];
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-6"
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      className="space-y-6 sm:space-y-7"
     >
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      {/* Editorial Bureau Header */}
+      <header className="pb-4 border-b border-[#1C345E] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white tracking-tight">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+            § Operations Ledger
+          </p>
+          <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-white tracking-tight mt-1">
             Agency Operations Summary
           </h1>
-          <p className="mt-1 text-sm text-slate-300">
+          <p className="mt-1 text-xs sm:text-sm text-slate-300">
             Daily overview of citizen service applications, ongoing reviews, and completed document releases.
           </p>
         </div>
-        <div className="text-xs text-[#FACC15] font-mono tabular-nums whitespace-nowrap">
-          {summary.registeredCitizens} Registered Citizens · {summary.totalRequests} Total Records
+        <div className="font-mono text-[11px] uppercase tracking-wider text-[#FACC15] bg-[#071326] border border-[#1C345E] px-3 py-1.5 rounded-[2px] tabular-nums whitespace-nowrap self-start sm:self-auto">
+          {summary.registeredCitizens} Citizens · {summary.totalRequests} Dockets
         </div>
-      </div>
+      </header>
 
-      {/* 4-Column KPI Strip */}
+      {/* Architectural 4-Column Metric Band */}
       <section
         aria-label="Key Service Metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 bg-[#112240] border border-[#233554] rounded-md divide-y sm:divide-y-0 sm:divide-x divide-[#233554]"
+        className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] grid grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 divide-[#1C345E]"
       >
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-300">Active Requests</p>
-          <p className="mt-2 font-display text-3xl font-bold text-white tabular-nums">
-            {summary.activeRequests}
-          </p>
-          <p className="mt-1.5 text-xs text-slate-400">
-            Currently in processing pipeline
-          </p>
-        </div>
-
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-300">Pending & Under Review</p>
-          <p className="mt-2 font-display text-3xl font-bold text-[#FACC15] tabular-nums">
-            {reviewQueueCount}
-          </p>
-          <p className="mt-1.5 text-xs text-slate-400 tabular-nums">
-            {summary.pendingCount} Pending · {summary.underReviewCount} Under Review
-          </p>
-        </div>
-
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-300">Approved for Pickup</p>
-          <p className="mt-2 font-display text-3xl font-bold text-emerald-300 tabular-nums">
-            {summary.approvedCount}
-          </p>
-          <p className="mt-1.5 text-xs text-slate-400">
-            Signed and awaiting citizen claim
-          </p>
-        </div>
-
-        <div className="p-5">
-          <p className="text-xs font-medium text-slate-300">Completed Releases</p>
-          <p className="mt-2 font-display text-3xl font-bold text-white tabular-nums">
-            {summary.releasedCount}
-          </p>
-          <p className="mt-1.5 text-xs text-slate-400 tabular-nums">
-            Fees collected: {formatCurrency(summary.totalCollectedFees)}
-          </p>
-        </div>
+        {kpis.map((kpi, idx) => (
+          <motion.div
+            key={kpi.label}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, delay: idx * 0.04 }}
+            className="p-4 sm:p-6 odd:border-r xl:border-r xl:last:border-r-0 [&:nth-child(-n+2)]:border-b xl:[&:nth-child(-n+2)]:border-b-0 border-[#1C345E] hover:bg-[#09172E] transition-colors flex flex-col justify-between gap-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-slate-300 truncate">
+                {kpi.label}
+              </p>
+              <span className="font-mono text-[10px] text-slate-500 tabular-nums shrink-0">
+                {kpi.index}
+              </span>
+            </div>
+            <p className={`font-serif text-3xl sm:text-4xl font-semibold tabular-nums leading-none mt-1 ${kpi.valueClass}`}>
+              {kpi.value}
+            </p>
+            <p className="font-mono text-[11px] text-slate-400 tabular-nums truncate pt-1 border-t border-[#1C345E]/70">
+              {kpi.sub}
+            </p>
+          </motion.div>
+        ))}
       </section>
 
-      {/* Main Content Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Active Queue Table */}
-        <section className="lg:col-span-2 bg-[#112240] border border-[#233554] rounded-md overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#233554] flex items-center justify-between gap-4">
+      {/* Main Content Split (7 / 5 Architectural Columns) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Active Docket Queue */}
+        <section className="lg:col-span-7 bg-[#071326] border border-[#1C345E] rounded-[2px] overflow-hidden">
+          <div className="px-4 sm:px-5 py-4 border-b border-[#1C345E] bg-[#050E1D]/60 flex items-center justify-between gap-4">
             <div>
-              <h2 className="font-display text-base font-semibold text-white">
-                Active Processing Queue
-              </h2>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Applications awaiting review, approval, or citizen release
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FACC15]">
+                Frontline Queue
               </p>
+              <h2 className="font-serif text-lg font-semibold text-white mt-0.5">
+                Active Processing Docket
+              </h2>
             </div>
-            <button
+            <motion.button
               type="button"
+              whileHover={{ x: 2 }}
+              whileTap={{ scale: 0.97 }}
               onClick={() => onNavigate('track-status')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#FACC15] hover:underline whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-[#FACC15] border border-[#1C345E] bg-[#09172E] hover:border-[#FACC15] rounded-[2px] transition-colors whitespace-nowrap shrink-0"
             >
               <span>View All</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            </motion.button>
           </div>
 
           {activeQueue.length === 0 ? (
             <div className="p-8 text-center">
-              <p className="text-sm font-medium text-white">
+              <p className="font-serif text-base font-semibold text-white">
                 All filed requests have been released.
               </p>
               <p className="text-xs text-slate-300 mt-1">
                 Create a new citizen service request to begin processing.
               </p>
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.97 }}
                 onClick={() => onNavigate('new-request')}
-                className="mt-4 px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md transition-colors"
+                className="mt-4 px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors"
               >
-                Create Service Request
-              </button>
+                Encode Service Request
+              </motion.button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#233554] bg-[#0A192F]/50 text-[12px] font-semibold text-slate-300">
-                    <th className="py-2.5 px-4 whitespace-nowrap">Reference No.</th>
-                    <th className="py-2.5 px-4">Applicant & Service</th>
-                    <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
-                    <th className="py-2.5 px-4 whitespace-nowrap text-right">Updated</th>
-                    <th className="py-2.5 px-4 text-right whitespace-nowrap">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#233554] text-sm">
-                  {activeQueue.map((req) => {
-                    const citizen = getCitizen(req.citizenId);
-                    return (
-                      <tr
-                        key={req.id}
-                        className="hover:bg-[#173054]/60 transition-colors"
-                      >
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
-                          {req.referenceNumber}
-                        </td>
-                        <td className="py-3 px-4 min-w-[200px]">
-                          <p className="font-medium text-white text-[13px]">
+            <>
+              {/* Mobile Docket Rows (< md) */}
+              <div className="md:hidden divide-y divide-[#1C345E]">
+                {activeQueue.map((req) => {
+                  const citizen = getCitizen(req.citizenId);
+                  return (
+                    <div key={req.id} className="p-4 space-y-2.5 hover:bg-[#09172E] transition-colors">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
+                            {req.referenceNumber}
+                          </p>
+                          <p className="text-sm font-semibold text-white mt-0.5">
                             {citizen ? citizen.getFullName() : 'Unknown Applicant'}
                           </p>
-                          <p className="text-xs text-slate-300 mt-0.5">
-                            {req.serviceName} · {req.category}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <StatusLabel status={req.status} compact />
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs text-slate-300 text-right tabular-nums whitespace-nowrap">
-                          {formatShortDate(req.updatedAt)}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => onInspectRequest(req.id)}
-                            className="px-2.5 py-1 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded transition-colors"
-                          >
-                            Process
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                        <StatusLabel status={req.status} compact />
+                      </div>
+                      <p className="text-xs text-slate-300">
+                        {req.serviceName} ·{' '}
+                        <span className="font-mono text-[11px] text-slate-400">{req.category}</span>
+                      </p>
+                      <div className="flex items-center justify-between pt-2 border-t border-[#1C345E]/60">
+                        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                          Updated {formatShortDate(req.updatedAt)}
+                        </span>
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.96 }}
+                          onClick={() => onInspectRequest(req.id)}
+                          className="px-3 py-1.5 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors"
+                        >
+                          Process
+                        </motion.button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Tablet / Desktop Ledger Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#1C345E] bg-[#050E1D]/70 font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                      <th className="py-3 px-4 whitespace-nowrap">Docket No.</th>
+                      <th className="py-3 px-4">Applicant &amp; Service</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                      <th className="py-3 px-4 whitespace-nowrap text-right">Updated</th>
+                      <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1C345E] text-sm">
+                    {activeQueue.map((req) => {
+                      const citizen = getCitizen(req.citizenId);
+                      return (
+                        <tr
+                          key={req.id}
+                          className="hover:bg-[#09172E] transition-colors"
+                        >
+                          <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
+                            {req.referenceNumber}
+                          </td>
+                          <td className="py-3.5 px-4 min-w-[200px]">
+                            <p className="font-semibold text-white text-[13px]">
+                              {citizen ? citizen.getFullName() : 'Unknown Applicant'}
+                            </p>
+                            <p className="text-xs text-slate-300 mt-0.5">
+                              {req.serviceName}{' '}
+                              <span className="font-mono text-[10px] text-slate-400 uppercase">
+                                [{req.category}]
+                              </span>
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <StatusLabel status={req.status} compact />
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-xs text-slate-300 text-right tabular-nums whitespace-nowrap">
+                            {formatShortDate(req.updatedAt)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <motion.button
+                              type="button"
+                              whileHover={{ y: -1 }}
+                              whileTap={{ scale: 0.96 }}
+                              onClick={() => onInspectRequest(req.id)}
+                              className="px-3 py-1 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors"
+                            >
+                              Process
+                            </motion.button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
 
-        {/* Right Column: Service Breakdown & Quick Actions */}
-        <div className="space-y-6">
-          <section className="bg-[#112240] border border-[#233554] rounded-md p-5">
-            <h2 className="font-display text-base font-semibold text-white">
-              Volume by Category
-            </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Distribution across municipal service types
-            </p>
+        {/* Right Column: Category Gauges & Bureau Dispatch */}
+        <div className="lg:col-span-5 space-y-6">
+          <section className="bg-[#071326] border border-[#1C345E] rounded-[2px] overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#1C345E] bg-[#050E1D]/60">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FACC15]">
+                Distribution
+              </p>
+              <h2 className="font-serif text-lg font-semibold text-white mt-0.5">
+                Volume by Service Category
+              </h2>
+            </div>
 
-            <div className="mt-4 space-y-3.5">
+            <div className="p-5 space-y-4">
               {CATEGORIES.map((category) => {
                 const count = summary.byCategory[category];
                 const pct =
@@ -219,7 +290,7 @@ export function OverviewView({
                         {count} ({pct}%)
                       </span>
                     </div>
-                    <div className="w-full h-2 bg-[#0A192F] rounded-sm overflow-hidden">
+                    <div className="w-full h-1.5 bg-[#050E1D] border border-[#1C345E] rounded-[2px] overflow-hidden">
                       <motion.div
                         initial={{ scaleX: 0 }}
                         animate={{ scaleX: 1 }}
@@ -234,71 +305,68 @@ export function OverviewView({
             </div>
           </section>
 
-          <section className="bg-[#112240] border border-[#233554] rounded-md p-5">
-            <h2 className="font-display text-base font-semibold text-white">
-              Office Workflows
-            </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Direct shortcuts for frontline staff
-            </p>
+          <section className="bg-[#071326] border border-[#1C345E] rounded-[2px] overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#1C345E] bg-[#050E1D]/60">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FACC15]">
+                Bureau Dispatch
+              </p>
+              <h2 className="font-serif text-lg font-semibold text-white mt-0.5">
+                Frontline Workflows
+              </h2>
+            </div>
 
-            <div className="mt-4 divide-y divide-[#233554] border-t border-[#233554]">
-              <button
-                type="button"
-                onClick={() => onNavigate('new-request')}
-                className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[#173054]/60 px-2 transition-colors rounded"
-              >
-                <div className="flex items-center gap-2.5">
-                  <FilePlus2 className="w-4 h-4 text-[#FACC15]" aria-hidden="true" />
-                  <div>
-                    <p className="text-xs font-semibold text-white">
-                      Encode New Application
-                    </p>
-                    <p className="text-[11px] text-slate-300">
-                      Log certification, clearance, or permit
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('track-status')}
-                className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[#173054]/60 px-2 transition-colors rounded"
-              >
-                <div className="flex items-center gap-2.5">
-                  <ClipboardList className="w-4 h-4 text-[#FACC15]" aria-hidden="true" />
-                  <div>
-                    <p className="text-xs font-semibold text-white">
-                      Update Case Status
-                    </p>
-                    <p className="text-[11px] text-slate-300">
-                      Review, approve, or release pending items
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('records')}
-                className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[#173054]/60 px-2 transition-colors rounded"
-              >
-                <div className="flex items-center gap-2.5">
-                  <FolderArchive className="w-4 h-4 text-[#FACC15]" aria-hidden="true" />
-                  <div>
-                    <p className="text-xs font-semibold text-white">
-                      Directory, Releases & Admin
-                    </p>
-                    <p className="text-[11px] text-slate-300">
-                      Verify citizen records, OR receipts, and roles
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-              </button>
+            <div className="divide-y divide-[#1C345E]">
+              {[
+                {
+                  code: '01',
+                  view: 'new-request' as AppView,
+                  icon: FilePlus2,
+                  title: 'Encode New Application',
+                  desc: 'Log certification, clearance, or permit',
+                },
+                {
+                  code: '02',
+                  view: 'track-status' as AppView,
+                  icon: ClipboardList,
+                  title: 'Update Case Status',
+                  desc: 'Review, approve, or release pending items',
+                },
+                {
+                  code: '03',
+                  view: 'records' as AppView,
+                  icon: FolderArchive,
+                  title: 'Directory, Releases & Admin',
+                  desc: 'Verify citizen records, OR receipts, and roles',
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <motion.button
+                    key={item.view}
+                    type="button"
+                    whileHover={{ x: 2 }}
+                    whileTap={{ scale: 0.99 }}
+                    onClick={() => onNavigate(item.view)}
+                    className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#09172E] transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                        {item.code}
+                      </span>
+                      <Icon className="w-4 h-4 text-[#FACC15] shrink-0" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-white truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#FACC15] shrink-0" aria-hidden="true" />
+                  </motion.button>
+                );
+              })}
             </div>
           </section>
         </div>

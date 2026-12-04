@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Plus Jakarta Sans", "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+  --font-display: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -10,22 +11,61 @@
   html {
     font-family: var(--font-sans);
     color: #ffffff;
-    background-color: #0a192f;
+    background-color: #050e1d;
     color-scheme: dark;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  h1, h2, h3, .font-display {
-    font-family: var(--font-display);
+  body {
+    min-height: 100dvh;
+    overflow-x: clip;
+    background-color: #050e1d;
+    background-image:
+      linear-gradient(to right, rgba(28, 52, 94, 0.14) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(28, 52, 94, 0.14) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, .font-serif-display {
+    font-family: var(--font-serif);
+  }
+
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #050e1d;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1c345e;
+    border-radius: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2c4e8a;
+  }
 }
 
 @media print {
   body, html {
-    background-color: #ffffff !important;
+    background: #ffffff !important;
+    background-image: none !important;
     color: #0f172a !important;
   }
 

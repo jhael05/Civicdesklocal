@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Pencil, Printer, Search, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
 import { formatCurrency, formatDateTime, formatShortDate } from '../components/Formatters';
 import { StatusLabel } from '../components/StatusLabel';
@@ -70,7 +70,7 @@ const ID_TYPES = [
 ];
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 text-sm text-white bg-[#0A192F] border border-[#233554] rounded-md placeholder:text-slate-400 focus:outline-none focus:border-[#FACC15]';
+  'w-full px-3 py-2 text-xs sm:text-sm text-white bg-[#050E1D] border border-[#1C345E] rounded-[2px] placeholder:text-slate-400 focus:outline-none focus:border-[#FACC15] transition-colors';
 
 export function RecordsAndReleasesView({
   citizens,
@@ -87,6 +87,7 @@ export function RecordsAndReleasesView({
   onUpdateUserAccess,
   onInspectRequest,
 }: RecordsAndReleasesViewProps) {
+  const citizenDetailRef = useRef<HTMLElement | null>(null);
   const isAdmin = activeStaff.isAdmin();
   const effectiveTab = activeTab === 'admin' && !isAdmin ? 'directory' : activeTab;
 
@@ -201,6 +202,17 @@ export function RecordsAndReleasesView({
       );
     });
   }, [staffList, adminQuery, adminStatusFilter]);
+
+  const handleSelectCitizen = (citizenId: string) => {
+    setSelectedCitizenId(citizenId);
+    setConfirmDeleteCitizen(false);
+    setDeleteCitizenError(null);
+    if (window.innerWidth < 1024) {
+      setTimeout(() => {
+        citizenDetailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -331,74 +343,87 @@ export function RecordsAndReleasesView({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-6"
     >
-      {/* Header & Tab Switcher */}
-      <div className="no-print flex flex-col md:flex-row md:items-end justify-between gap-4">
+      {/* Editorial Header & Institutional Tab Rail */}
+      <header className="no-print pb-4 border-b border-[#1C345E] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white tracking-tight">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+            § Civil Registry &amp; Authority Control
+          </p>
+          <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-white tracking-tight mt-1">
             {isAdmin ? 'Records, Releases & Admin Control' : 'Records & Official Releases'}
           </h1>
-          <p className="mt-1 text-sm text-slate-300">
+          <p className="mt-1 text-xs sm:text-sm text-slate-300">
             Browse registered citizens, inspect official release logs, and manage Google-authenticated staff access.
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap items-center p-1 bg-[#112240] border border-[#233554] rounded-md self-start md:self-auto">
-          <button
-            type="button"
-            onClick={() => onTabChange('directory')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap ${
-              effectiveTab === 'directory'
-                ? 'bg-[#FACC15] text-[#0A192F]'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            Citizen Directory ({citizens.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => onTabChange('releases')}
-            className={`px-3.5 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap ${
-              effectiveTab === 'releases'
-                ? 'bg-[#FACC15] text-[#0A192F]'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            Release Logs ({releaseLogs.length})
-          </button>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => onTabChange('admin')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
-                effectiveTab === 'admin'
-                  ? 'bg-[#FACC15] text-[#0A192F]'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <span>Admin Control ({staffList.length})</span>
-              {pendingCount > 0 && (
+        <div className="inline-flex flex-wrap items-center p-1 bg-[#071326] border border-[#1C345E] rounded-[2px] self-start lg:self-auto">
+          {(
+            [
+              { code: '01', id: 'directory' as const, label: `Citizen Registry (${citizens.length})` },
+              { code: '02', id: 'releases' as const, label: `Release Log (${releaseLogs.length})` },
+              ...(isAdmin
+                ? [
+                    {
+                      code: '03',
+                      id: 'admin' as const,
+                      label: `Admin Access (${staffList.length})`,
+                      badge: pendingCount,
+                    },
+                  ]
+                : []),
+            ] as { code: string; id: 'directory' | 'releases' | 'admin'; label: string; badge?: number }[]
+          ).map((tab) => {
+            const active = effectiveTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onTabChange(tab.id)}
+                className={`relative px-3 sm:px-3.5 py-1.5 text-xs font-semibold rounded-[2px] transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
+                  active ? 'text-[#050E1D]' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="records-main-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                    className="absolute inset-0 bg-[#FACC15] rounded-[2px]"
+                    aria-hidden="true"
+                  />
+                )}
                 <span
-                  className={`font-mono text-[10px] px-1.5 py-0.5 rounded tabular-nums ${
-                    effectiveTab === 'admin'
-                      ? 'bg-[#0A192F] text-[#FACC15]'
-                      : 'bg-[#FACC15] text-[#0A192F]'
+                  className={`relative z-10 font-mono text-[10px] ${
+                    active ? 'text-[#050E1D]/70' : 'text-slate-500'
                   }`}
                 >
-                  {pendingCount} pending
+                  {tab.code}
                 </span>
-              )}
-            </button>
-          )}
+                <span className="relative z-10">{tab.label}</span>
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span
+                    className={`relative z-10 font-mono text-[10px] px-1.5 py-0.5 rounded-[2px] tabular-nums ${
+                      active
+                        ? 'bg-[#050E1D] text-[#FACC15]'
+                        : 'bg-[#FACC15] text-[#050E1D]'
+                    }`}
+                  >
+                    {tab.badge} pending
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-      </div>
+      </header>
 
       {/* TAB 1: CITIZEN DIRECTORY */}
       {effectiveTab === 'directory' && (
-        <div className="no-print space-y-4">
-          <div className="bg-[#112240] border border-[#233554] rounded-md p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="no-print space-y-5">
+          <div className="bg-[#071326] border border-[#1C345E] rounded-[2px] p-3.5 sm:p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="relative flex-1">
               <Search
                 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
@@ -413,150 +438,208 @@ export function RecordsAndReleasesView({
                 className={`${INPUT_CLASS} pl-9`}
               />
             </div>
-            <button
+            <motion.button
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               onClick={() => setShowRegisterModal(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors whitespace-nowrap shrink-0"
             >
               <UserPlus className="w-4 h-4" aria-hidden="true" />
               <span>Register Citizen</span>
-            </button>
+            </motion.button>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <section className="lg:col-span-7 bg-[#112240] border border-[#233554] rounded-md overflow-hidden">
+            <section className="lg:col-span-7 bg-[#071326] border border-[#1C345E] rounded-[2px] overflow-hidden">
               {filteredCitizens.length === 0 ? (
                 <div className="p-8 text-center">
-                  <p className="text-sm font-medium text-white">
+                  <p className="font-serif text-base font-semibold text-white">
                     No matching citizen records.
                   </p>
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.97 }}
                     onClick={() => setDirectoryQuery('')}
-                    className="mt-3 px-3 py-1.5 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md"
+                    className="mt-3 px-3.5 py-1.5 text-xs font-medium text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px]"
                   >
                     Clear Search
-                  </button>
+                  </motion.button>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-[#233554] bg-[#0A192F]/50 text-[12px] font-semibold text-slate-300">
-                        <th className="py-2.5 px-4 whitespace-nowrap">Citizen ID</th>
-                        <th className="py-2.5 px-4">Full Name & District</th>
-                        <th className="py-2.5 px-4 whitespace-nowrap">Contact</th>
-                        <th className="py-2.5 px-4 text-right whitespace-nowrap">Requests</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#233554] text-sm">
-                      {filteredCitizens.map((citizen) => {
-                        const reqCount = getRequestsByCitizen(citizen.id).length;
-                        const isSelected = selectedCitizen?.id === citizen.id;
-                        return (
-                          <tr
-                            key={citizen.id}
-                            onClick={() => {
-                              setSelectedCitizenId(citizen.id);
-                              setConfirmDeleteCitizen(false);
-                              setDeleteCitizenError(null);
-                            }}
-                            className={`cursor-pointer transition-colors ${
-                              isSelected ? 'bg-[#1D3557]' : 'hover:bg-[#173054]/60'
-                            }`}
-                          >
-                            <td className="py-3 px-4 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
+                <>
+                  {/* Mobile Cards (< md) */}
+                  <div className="md:hidden divide-y divide-[#1C345E]">
+                    {filteredCitizens.map((citizen) => {
+                      const reqCount = getRequestsByCitizen(citizen.id).length;
+                      const isSelected = selectedCitizen?.id === citizen.id;
+                      return (
+                        <button
+                          key={citizen.id}
+                          type="button"
+                          onClick={() => handleSelectCitizen(citizen.id)}
+                          className={`w-full text-left p-4 space-y-1.5 transition-colors border-l-2 ${
+                            isSelected
+                              ? 'bg-[#0F2242] border-l-[#FACC15]'
+                              : 'border-l-transparent hover:bg-[#09172E]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
                               {citizen.citizenCode}
-                            </td>
-                            <td className="py-3 px-4 min-w-[180px]">
-                              <p className="font-medium text-white text-[13px]">
-                                {citizen.getFullName()}
-                              </p>
-                              <p className="text-xs text-slate-300 mt-0.5">
-                                {citizen.district}
-                              </p>
-                            </td>
-                            <td className="py-3 px-4 font-mono text-xs text-slate-200 tabular-nums whitespace-nowrap">
+                            </span>
+                            <span className="font-mono text-[11px] text-slate-300 tabular-nums">
+                              {reqCount} {reqCount === 1 ? 'request' : 'requests'}
+                            </span>
+                          </div>
+                          <p className="text-sm font-semibold text-white">
+                            {citizen.getFullName()}
+                          </p>
+                          <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
+                            <span className="truncate">{citizen.district}</span>
+                            <span className="font-mono text-[11px] text-slate-300 tabular-nums shrink-0">
                               {citizen.contactNumber}
-                            </td>
-                            <td className="py-3 px-4 font-mono text-xs text-slate-200 text-right tabular-nums whitespace-nowrap">
-                              {reqCount}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop / Tablet Table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#1C345E] bg-[#050E1D]/70 font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                          <th className="py-3 px-4 whitespace-nowrap">Citizen ID</th>
+                          <th className="py-3 px-4">Full Name &amp; District</th>
+                          <th className="py-3 px-4 whitespace-nowrap">Contact</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">Requests</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#1C345E] text-sm">
+                        {filteredCitizens.map((citizen) => {
+                          const reqCount = getRequestsByCitizen(citizen.id).length;
+                          const isSelected = selectedCitizen?.id === citizen.id;
+                          return (
+                            <tr
+                              key={citizen.id}
+                              onClick={() => handleSelectCitizen(citizen.id)}
+                              className={`cursor-pointer transition-colors ${
+                                isSelected
+                                  ? 'bg-[#0F2242] shadow-[inset_3px_0_0_#FACC15]'
+                                  : 'hover:bg-[#09172E]'
+                              }`}
+                            >
+                              <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
+                                {citizen.citizenCode}
+                              </td>
+                              <td className="py-3.5 px-4 min-w-[180px]">
+                                <p className="font-semibold text-white text-[13px]">
+                                  {citizen.getFullName()}
+                                </p>
+                                <p className="text-xs text-slate-300 mt-0.5">
+                                  {citizen.district}
+                                </p>
+                              </td>
+                              <td className="py-3.5 px-4 font-mono text-xs text-slate-200 tabular-nums whitespace-nowrap">
+                                {citizen.contactNumber}
+                              </td>
+                              <td className="py-3.5 px-4 font-mono text-xs text-slate-200 text-right tabular-nums whitespace-nowrap">
+                                {reqCount}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </section>
 
-            {/* Citizen Profile & Linked Requests */}
-            <aside className="lg:col-span-5 bg-[#112240] border border-[#233554] rounded-md p-5 space-y-5">
+            {/* Citizen Profile Folio & Linked Requests */}
+            <aside
+              ref={citizenDetailRef}
+              className="lg:col-span-5 bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] p-4 sm:p-6 space-y-5 scroll-mt-20 lg:sticky lg:top-24"
+            >
               {!selectedCitizen ? (
-                <p className="text-sm text-slate-300 py-6 text-center">
+                <p className="text-sm text-slate-300 py-8 text-center">
                   Select a citizen record to inspect profile details.
                 </p>
               ) : (
                 <>
-                  <div className="pb-4 border-b border-[#233554] flex items-start justify-between gap-3">
-                    <div>
+                  <div className="pb-4 border-b border-[#1C345E] flex items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <p className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
-                        {selectedCitizen.citizenCode}
+                        RECORD // {selectedCitizen.citizenCode}
                       </p>
-                      <h2 className="font-display text-lg font-bold text-white mt-0.5">
+                      <h2 className="font-serif text-xl font-semibold text-white mt-1">
                         {selectedCitizen.getFullName()}
                       </h2>
-                      <p className="text-xs text-slate-300 mt-0.5">
+                      <p className="font-mono text-[11px] text-slate-400 mt-0.5">
                         Registered {formatShortDate(selectedCitizen.registeredAt)}
                       </p>
                     </div>
-                    <button
+                    <motion.button
                       type="button"
+                      whileTap={{ scale: 0.96 }}
                       onClick={() => openEditCitizen(selectedCitizen)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded transition-colors shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px] transition-colors shrink-0"
                     >
-                      <Pencil className="w-3 h-3" aria-hidden="true" />
+                      <Pencil className="w-3 h-3 text-[#FACC15]" aria-hidden="true" />
                       <span>Edit Info</span>
-                    </button>
+                    </motion.button>
                   </div>
 
                   <dl className="space-y-2.5 text-xs">
                     <div className="flex justify-between gap-2">
-                      <dt className="text-slate-400">Birth Date</dt>
+                      <dt className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                        Birth Date
+                      </dt>
                       <dd className="font-mono text-white tabular-nums">
                         {formatShortDate(selectedCitizen.birthDate)}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-slate-400">Contact No.</dt>
+                      <dt className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                        Contact No.
+                      </dt>
                       <dd className="font-mono text-white tabular-nums">
                         {selectedCitizen.contactNumber}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-slate-400">Email</dt>
-                      <dd className="text-white">{selectedCitizen.email || '—'}</dd>
+                      <dt className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                        Email
+                      </dt>
+                      <dd className="text-white text-right break-all">
+                        {selectedCitizen.email || '—'}
+                      </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-slate-400">Address</dt>
+                      <dt className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                        Address
+                      </dt>
                       <dd className="text-white text-right">
                         {selectedCitizen.getFormattedAddress()}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-slate-400">Presented ID</dt>
+                      <dt className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                        Presented ID
+                      </dt>
                       <dd className="text-white text-right">
                         {selectedCitizen.idType} ·{' '}
-                        <span className="font-mono tabular-nums">
+                        <span className="font-mono text-[#FACC15] tabular-nums">
                           {selectedCitizen.idNumber}
                         </span>
                       </dd>
                     </div>
                   </dl>
 
-                  <div className="pt-4 border-t border-[#233554]">
-                    <h3 className="text-xs font-semibold text-white mb-3">
+                  <div className="pt-4 border-t border-[#1C345E]">
+                    <h3 className="font-mono text-[11px] uppercase tracking-wider font-semibold text-white mb-3">
                       Service Request History ({citizenRequests.length})
                     </h3>
                     {citizenRequests.length === 0 ? (
@@ -564,7 +647,7 @@ export function RecordsAndReleasesView({
                         No applications filed under this citizen profile yet.
                       </p>
                     ) : (
-                      <div className="divide-y divide-[#233554] border border-[#233554] rounded bg-[#0A192F]">
+                      <div className="divide-y divide-[#1C345E] border border-[#1C345E] rounded-[2px] bg-[#050E1D]">
                         {citizenRequests.map((req) => (
                           <div
                             key={req.id}
@@ -574,20 +657,21 @@ export function RecordsAndReleasesView({
                               <p className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
                                 {req.referenceNumber}
                               </p>
-                              <p className="text-xs text-white truncate">
+                              <p className="text-xs text-white truncate mt-0.5">
                                 {req.serviceName}
                               </p>
-                              <div className="mt-1">
+                              <div className="mt-1.5">
                                 <StatusLabel status={req.status} compact />
                               </div>
                             </div>
-                            <button
+                            <motion.button
                               type="button"
+                              whileTap={{ scale: 0.96 }}
                               onClick={() => onInspectRequest(req.id)}
-                              className="px-2.5 py-1 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded whitespace-nowrap shrink-0"
+                              className="px-3 py-1.5 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] whitespace-nowrap shrink-0"
                             >
                               Open
-                            </button>
+                            </motion.button>
                           </div>
                         ))}
                       </div>
@@ -595,15 +679,16 @@ export function RecordsAndReleasesView({
                   </div>
 
                   {isAdmin && (
-                    <div className="pt-4 border-t border-[#233554] space-y-2">
+                    <div className="pt-4 border-t border-[#1C345E] space-y-2">
                       {deleteCitizenError && (
-                        <div className="p-2.5 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded">
+                        <div className="p-2.5 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded-[2px]">
                           {deleteCitizenError}
                         </div>
                       )}
                       {!confirmDeleteCitizen ? (
-                        <button
+                        <motion.button
                           type="button"
+                          whileTap={{ scale: 0.98 }}
                           onClick={() => {
                             setConfirmDeleteCitizen(true);
                             setDeleteCitizenError(null);
@@ -612,27 +697,29 @@ export function RecordsAndReleasesView({
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Delete Citizen Profile (Admin)</span>
-                        </button>
+                        </motion.button>
                       ) : (
-                        <div className="p-3 bg-red-950/50 border border-red-700/60 rounded flex flex-wrap items-center justify-between gap-2">
+                        <div className="p-3 bg-red-950/50 border border-red-700/60 rounded-[2px] flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs text-red-200">
                             Remove {selectedCitizen.citizenCode}?
                           </span>
                           <div className="flex items-center gap-2">
-                            <button
+                            <motion.button
                               type="button"
+                              whileTap={{ scale: 0.96 }}
                               onClick={handleConfirmDeleteCitizen}
-                              className="px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded"
+                              className="px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-[2px]"
                             >
                               Confirm Delete
-                            </button>
-                            <button
+                            </motion.button>
+                            <motion.button
                               type="button"
+                              whileTap={{ scale: 0.96 }}
                               onClick={() => setConfirmDeleteCitizen(false)}
-                              className="px-3 py-1 text-xs font-medium text-slate-200 bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded"
+                              className="px-3 py-1 text-xs font-medium text-slate-200 bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px]"
                             >
                               Cancel
-                            </button>
+                            </motion.button>
                           </div>
                         </div>
                       )}
@@ -647,8 +734,8 @@ export function RecordsAndReleasesView({
 
       {/* TAB 2: OFFICIAL RELEASE LOGS */}
       {effectiveTab === 'releases' && (
-        <div className="no-print space-y-4">
-          <div className="bg-[#112240] border border-[#233554] rounded-md p-4">
+        <div className="no-print space-y-5">
+          <div className="bg-[#071326] border border-[#1C345E] rounded-[2px] p-3.5 sm:p-4">
             <div className="relative">
               <Search
                 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
@@ -665,10 +752,10 @@ export function RecordsAndReleasesView({
             </div>
           </div>
 
-          <section className="bg-[#112240] border border-[#233554] rounded-md overflow-hidden">
+          <section className="bg-[#071326] border border-[#1C345E] rounded-[2px] overflow-hidden">
             {filteredReleases.length === 0 ? (
               <div className="p-8 text-center">
-                <p className="text-sm font-medium text-white">
+                <p className="font-serif text-base font-semibold text-white">
                   No official release entries found.
                 </p>
                 <p className="text-xs text-slate-300 mt-1">
@@ -676,63 +763,116 @@ export function RecordsAndReleasesView({
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[#233554] bg-[#0A192F]/50 text-[12px] font-semibold text-slate-300">
-                      <th className="py-2.5 px-4 whitespace-nowrap">Release No.</th>
-                      <th className="py-2.5 px-4 whitespace-nowrap">Reference No.</th>
-                      <th className="py-2.5 px-4">Document & Applicant</th>
-                      <th className="py-2.5 px-4">Claimed By</th>
-                      <th className="py-2.5 px-4 whitespace-nowrap">OR No.</th>
-                      <th className="py-2.5 px-4 whitespace-nowrap text-right">Released On</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Slip</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#233554] text-sm">
-                    {filteredReleases.map((req) => {
-                      const rel = req.releaseRecord!;
-                      const citizen = getCitizen(req.citizenId);
-                      return (
-                        <tr key={req.id} className="hover:bg-[#173054]/60 transition-colors">
-                          <td className="py-3 px-4 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
-                            {rel.releaseNumber}
-                          </td>
-                          <td className="py-3 px-4 font-mono text-xs text-slate-200 tabular-nums whitespace-nowrap">
-                            {req.referenceNumber}
-                          </td>
-                          <td className="py-3 px-4 min-w-[200px]">
-                            <p className="font-medium text-white text-[13px]">
+              <>
+                {/* Mobile Release Cards (< md) */}
+                <div className="md:hidden divide-y divide-[#1C345E]">
+                  {filteredReleases.map((req) => {
+                    const rel = req.releaseRecord!;
+                    const citizen = getCitizen(req.citizenId);
+                    return (
+                      <div key={req.id} className="p-4 space-y-2.5 hover:bg-[#09172E] transition-colors">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
+                              {rel.releaseNumber}
+                            </p>
+                            <p className="text-sm font-semibold text-white mt-0.5">
                               {req.serviceName}
                             </p>
-                            <p className="text-xs text-slate-300 mt-0.5">
-                              {citizen ? citizen.getFullName() : 'Unknown'}
-                            </p>
-                          </td>
-                          <td className="py-3 px-4 text-xs text-slate-200 whitespace-nowrap">
-                            {rel.claimedBy}
-                          </td>
-                          <td className="py-3 px-4 font-mono text-xs text-slate-200 tabular-nums whitespace-nowrap">
+                          </div>
+                          <span className="font-mono text-[11px] text-slate-300 tabular-nums shrink-0 border border-[#1C345E] px-2 py-0.5 bg-[#050E1D] rounded-[2px]">
                             {rel.orNumber}
-                          </td>
-                          <td className="py-3 px-4 font-mono text-xs text-slate-300 text-right tabular-nums whitespace-nowrap">
-                            {formatShortDate(rel.releasedAt)}
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => setSlipRequest(req)}
-                              className="px-2.5 py-1 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded transition-colors"
-                            >
-                              View Slip
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-300 space-y-0.5">
+                          <p>
+                            Applicant:{' '}
+                            <span className="text-white">
+                              {citizen ? citizen.getFullName() : 'Unknown'}
+                            </span>
+                          </p>
+                          <p>
+                            Claimed by: <span className="text-white">{rel.claimedBy}</span>
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-[#1C345E]/60">
+                          <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                            {req.referenceNumber} · {formatShortDate(rel.releasedAt)}
+                          </span>
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.96 }}
+                            onClick={() => setSlipRequest(req)}
+                            className="px-3 py-1.5 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors"
+                          >
+                            View Slip
+                          </motion.button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop / Tablet Ledger Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#1C345E] bg-[#050E1D]/70 font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                        <th className="py-3 px-4 whitespace-nowrap">Release No.</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Docket No.</th>
+                        <th className="py-3 px-4">Document &amp; Applicant</th>
+                        <th className="py-3 px-4">Claimed By</th>
+                        <th className="py-3 px-4 whitespace-nowrap">OR No.</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-right">Released On</th>
+                        <th className="py-3 px-4 text-right whitespace-nowrap">Slip</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1C345E] text-sm">
+                      {filteredReleases.map((req) => {
+                        const rel = req.releaseRecord!;
+                        const citizen = getCitizen(req.citizenId);
+                        return (
+                          <tr key={req.id} className="hover:bg-[#09172E] transition-colors">
+                            <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
+                              {rel.releaseNumber}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-xs text-slate-200 tabular-nums whitespace-nowrap">
+                              {req.referenceNumber}
+                            </td>
+                            <td className="py-3.5 px-4 min-w-[200px]">
+                              <p className="font-semibold text-white text-[13px]">
+                                {req.serviceName}
+                              </p>
+                              <p className="text-xs text-slate-300 mt-0.5">
+                                {citizen ? citizen.getFullName() : 'Unknown'}
+                              </p>
+                            </td>
+                            <td className="py-3.5 px-4 text-xs text-slate-200 whitespace-nowrap">
+                              {rel.claimedBy}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-xs text-slate-200 tabular-nums whitespace-nowrap">
+                              {rel.orNumber}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-xs text-slate-300 text-right tabular-nums whitespace-nowrap">
+                              {formatShortDate(rel.releasedAt)}
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.96 }}
+                                onClick={() => setSlipRequest(req)}
+                                className="px-3 py-1 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors"
+                              >
+                                View Slip
+                              </motion.button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
         </div>
@@ -740,51 +880,63 @@ export function RecordsAndReleasesView({
 
       {/* TAB 3: ADMIN CONTROL PANEL (Admin Only) */}
       {effectiveTab === 'admin' && isAdmin && (
-        <div className="no-print space-y-4">
-          <div className="bg-[#112240] border border-[#233554] rounded-md p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="no-print space-y-5">
+          <div className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-[#FACC15] shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <h2 className="font-display text-base font-semibold text-white">
-                  Administrator Role & Access Control
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FACC15]">
+                  Authority Matrix
+                </p>
+                <h2 className="font-serif text-lg font-semibold text-white mt-0.5">
+                  Administrator Role &amp; Access Control
                 </h2>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  Active Admin: <span className="font-mono text-white">{activeStaff.email}</span>. Any Google account that signs in starts as Pending Approval until you assign a role and activate access.
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  Active Admin:{' '}
+                  <span className="font-mono text-white break-all">{activeStaff.email}</span>. Every new Google account enters as Pending Approval until assigned a role and activated.
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Admin KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 bg-[#112240] border border-[#233554] rounded-md divide-y sm:divide-y-0 sm:divide-x divide-[#233554]">
-            <div className="p-4">
-              <p className="text-xs text-slate-300">Total Google Accounts</p>
-              <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
+          {/* Admin 4-Cell Architectural Metric Band */}
+          <div className="bg-[#071326] border border-[#1C345E] rounded-[2px] grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 divide-[#1C345E]">
+            <div className="p-4 sm:p-5 odd:border-r lg:border-r border-[#1C345E]">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                Total Google Accounts
+              </p>
+              <p className="mt-1.5 font-serif text-2xl sm:text-3xl font-semibold text-white tabular-nums">
                 {adminStats.total}
               </p>
             </div>
-            <div className="p-4">
-              <p className="text-xs text-slate-300">Active Agency Staff</p>
-              <p className="mt-1 font-display text-2xl font-bold text-emerald-300 tabular-nums">
+            <div className="p-4 sm:p-5 lg:border-r border-[#1C345E]">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                Active Agency Staff
+              </p>
+              <p className="mt-1.5 font-serif text-2xl sm:text-3xl font-semibold text-emerald-300 tabular-nums">
                 {adminStats.activeCount}
               </p>
             </div>
-            <div className="p-4">
-              <p className="text-xs text-slate-300">Pending Approval</p>
-              <p className="mt-1 font-display text-2xl font-bold text-[#FACC15] tabular-nums">
+            <div className="p-4 sm:p-5 odd:border-r lg:border-r border-[#1C345E]">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                Pending Approval
+              </p>
+              <p className="mt-1.5 font-serif text-2xl sm:text-3xl font-semibold text-[#FACC15] tabular-nums">
                 {adminStats.pendingCount}
               </p>
             </div>
-            <div className="p-4">
-              <p className="text-xs text-slate-300">Administrators</p>
-              <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
+            <div className="p-4 sm:p-5">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                Administrators
+              </p>
+              <p className="mt-1.5 font-serif text-2xl sm:text-3xl font-semibold text-white tabular-nums">
                 {adminStats.adminsCount}
               </p>
             </div>
           </div>
 
           {/* Admin Search & Status Filter */}
-          <div className="bg-[#112240] border border-[#233554] rounded-md p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="bg-[#071326] border border-[#1C345E] rounded-[2px] p-3.5 sm:p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="relative flex-1">
               <Search
                 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
@@ -800,87 +952,99 @@ export function RecordsAndReleasesView({
               />
             </div>
 
-            <div className="inline-flex items-center p-1 bg-[#0A192F] border border-[#233554] rounded-md self-start sm:self-auto">
-              {(['ALL', 'PENDING', 'ACTIVE'] as const).map((filterKey) => (
-                <button
-                  key={filterKey}
-                  type="button"
-                  onClick={() => setAdminStatusFilter(filterKey)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                    adminStatusFilter === filterKey
-                      ? 'bg-[#FACC15] text-[#0A192F] font-semibold'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {filterKey === 'ALL' ? 'All' : filterKey === 'PENDING' ? 'Pending' : 'Active'}
-                </button>
-              ))}
+            <div className="inline-flex items-center p-1 bg-[#050E1D] border border-[#1C345E] rounded-[2px] self-start sm:self-auto">
+              {(['ALL', 'PENDING', 'ACTIVE'] as const).map((filterKey) => {
+                const active = adminStatusFilter === filterKey;
+                return (
+                  <button
+                    key={filterKey}
+                    type="button"
+                    onClick={() => setAdminStatusFilter(filterKey)}
+                    className={`relative px-3 py-1.5 text-xs font-medium rounded-[2px] transition-colors whitespace-nowrap ${
+                      active ? 'text-[#050E1D] font-semibold' : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="admin-filter-tab"
+                        transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                        className="absolute inset-0 bg-[#FACC15] rounded-[2px]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {filterKey === 'ALL' ? 'All' : filterKey === 'PENDING' ? 'Pending' : 'Active'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {adminActionError && (
             <div
               role="alert"
-              className="p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded-md"
+              className="p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded-[2px]"
             >
               {adminActionError}
             </div>
           )}
 
-          <section className="bg-[#112240] border border-[#233554] rounded-md overflow-hidden">
+          <section className="bg-[#071326] border border-[#1C345E] rounded-[2px] overflow-hidden">
             {filteredStaff.length === 0 ? (
               <div className="p-8 text-center">
-                <p className="text-sm font-medium text-white">
+                <p className="font-serif text-base font-semibold text-white">
                   No matching Google accounts found.
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[#233554] bg-[#0A192F]/50 text-[12px] font-semibold text-slate-300">
-                      <th className="py-2.5 px-4">Google Account</th>
-                      <th className="py-2.5 px-4 whitespace-nowrap">Employee Code</th>
-                      <th className="py-2.5 px-4 whitespace-nowrap">Assigned Role</th>
-                      <th className="py-2.5 px-4">Office Unit</th>
-                      <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
-                      <th className="py-2.5 px-4 text-right whitespace-nowrap">Control</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#233554] text-sm">
-                    {filteredStaff.map((staff) => (
-                      <tr key={staff.uid} className="hover:bg-[#173054]/60 transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2.5">
-                            {staff.photoURL ? (
-                              <img
-                                src={staff.photoURL}
-                                alt={staff.displayName}
-                                referrerPolicy="no-referrer"
-                                className="w-7 h-7 rounded object-cover border border-[#233554] shrink-0"
-                              />
-                            ) : (
-                              <div className="w-7 h-7 rounded bg-[#0A192F] border border-[#233554] text-[#FACC15] flex items-center justify-center text-xs font-bold shrink-0">
-                                {staff.displayName.charAt(0).toUpperCase()}
-                              </div>
-                            )}
-                            <div>
-                              <p className="font-medium text-white text-[13px]">
-                                {staff.displayName}
-                                {staff.uid === activeStaff.uid && (
-                                  <span className="ml-2 text-[10px] font-mono text-[#FACC15]">
-                                    (You)
-                                  </span>
-                                )}
-                              </p>
-                              <p className="text-xs text-slate-300">{staff.email}</p>
+              <>
+                {/* Mobile Staff Cards (< md) */}
+                <div className="md:hidden divide-y divide-[#1C345E]">
+                  {filteredStaff.map((staff) => (
+                    <div key={staff.uid} className="p-4 space-y-3 hover:bg-[#09172E] transition-colors">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {staff.photoURL ? (
+                            <img
+                              src={staff.photoURL}
+                              alt={staff.displayName}
+                              referrerPolicy="no-referrer"
+                              className="w-8 h-8 rounded-[2px] object-cover border border-[#1C345E] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-[2px] bg-[#050E1D] border border-[#1C345E] text-[#FACC15] flex items-center justify-center text-xs font-bold shrink-0">
+                              {staff.displayName.charAt(0).toUpperCase()}
                             </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-white truncate">
+                              {staff.displayName}
+                              {staff.uid === activeStaff.uid && (
+                                <span className="ml-1.5 text-[10px] font-mono text-[#FACC15]">
+                                  (You)
+                                </span>
+                              )}
+                            </p>
+                            <p className="font-mono text-[11px] text-slate-300 truncate">
+                              {staff.email}
+                            </p>
                           </div>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs text-slate-200 tabular-nums whitespace-nowrap">
-                          {staff.employeeCode || '—'}
-                        </td>
-                        <td className="py-3 px-4 text-xs whitespace-nowrap">
+                        </div>
+                        <span
+                          className={`font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 border rounded-[2px] shrink-0 ${
+                            staff.active
+                              ? 'border-emerald-400/40 text-emerald-300 bg-emerald-950/30'
+                              : 'border-[#FACC15]/40 text-[#FACC15] bg-[#FACC15]/10'
+                          }`}
+                        >
+                          {staff.active ? 'Active' : 'Pending'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs text-slate-300">
+                        <div>
+                          <span className="text-slate-400">Role:</span>{' '}
                           <span
                             className={`font-semibold ${
                               staff.role === StaffRole.Admin
@@ -892,543 +1056,717 @@ export function RecordsAndReleasesView({
                           >
                             {STAFF_ROLE_LABELS[staff.role]}
                           </span>
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-300">
-                          {staff.officeUnit}
-                        </td>
-                        <td className="py-3 px-4 text-xs whitespace-nowrap">
-                          <span
-                            className={`font-medium ${
-                              staff.active ? 'text-emerald-300' : 'text-amber-300'
-                            }`}
-                          >
-                            {staff.active ? 'Active' : 'Pending / Suspended'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            {staff.role === StaffRole.Pending && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickApprove(staff, StaffRole.Officer)}
-                                  className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded transition-colors"
-                                >
-                                  Approve Officer
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickApprove(staff, StaffRole.Clerk)}
-                                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded transition-colors"
-                                >
-                                  Approve Clerk
-                                </button>
-                              </>
-                            )}
-                            <button
+                        </div>
+                        <div className="text-right font-mono tabular-nums">
+                          {staff.employeeCode || '—'}
+                        </div>
+                        <div className="col-span-2 truncate">
+                          <span className="text-slate-400">Unit:</span> {staff.officeUnit}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {staff.role === StaffRole.Pending && (
+                          <>
+                            <motion.button
                               type="button"
-                              onClick={() => openRoleEditor(staff)}
-                              className="px-3 py-1 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded transition-colors"
+                              whileTap={{ scale: 0.96 }}
+                              onClick={() => handleQuickApprove(staff, StaffRole.Officer)}
+                              className="flex-1 px-2.5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded-[2px] transition-colors whitespace-nowrap"
                             >
-                              Manage Access
-                            </button>
-                          </div>
-                        </td>
+                              Approve Officer
+                            </motion.button>
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.96 }}
+                              onClick={() => handleQuickApprove(staff, StaffRole.Clerk)}
+                              className="flex-1 px-2.5 py-2 text-xs font-semibold text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px] transition-colors whitespace-nowrap"
+                            >
+                              Approve Clerk
+                            </motion.button>
+                          </>
+                        )}
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.96 }}
+                          onClick={() => openRoleEditor(staff)}
+                          className="w-full sm:w-auto px-3 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors whitespace-nowrap"
+                        >
+                          Manage Access
+                        </motion.button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop / Tablet Roster Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#1C345E] bg-[#050E1D]/70 font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                        <th className="py-3 px-4">Google Account</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Employee Code</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Assigned Role</th>
+                        <th className="py-3 px-4">Office Unit</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                        <th className="py-3 px-4 text-right whitespace-nowrap">Control</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-[#1C345E] text-sm">
+                      {filteredStaff.map((staff) => (
+                        <tr key={staff.uid} className="hover:bg-[#09172E] transition-colors">
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-2.5">
+                              {staff.photoURL ? (
+                                <img
+                                  src={staff.photoURL}
+                                  alt={staff.displayName}
+                                  referrerPolicy="no-referrer"
+                                  className="w-7 h-7 rounded-[2px] object-cover border border-[#1C345E] shrink-0"
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded-[2px] bg-[#050E1D] border border-[#1C345E] text-[#FACC15] flex items-center justify-center text-xs font-bold shrink-0">
+                                  {staff.displayName.charAt(0).toUpperCase()}
+                                </div>
+                              )}
+                              <div>
+                                <p className="font-semibold text-white text-[13px]">
+                                  {staff.displayName}
+                                  {staff.uid === activeStaff.uid && (
+                                    <span className="ml-2 text-[10px] font-mono text-[#FACC15]">
+                                      (You)
+                                    </span>
+                                  )}
+                                </p>
+                                <p className="font-mono text-[11px] text-slate-300">{staff.email}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-xs text-slate-200 tabular-nums whitespace-nowrap">
+                            {staff.employeeCode || '—'}
+                          </td>
+                          <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                            <span
+                              className={`font-semibold ${
+                                staff.role === StaffRole.Admin
+                                  ? 'text-[#FACC15]'
+                                  : staff.role === StaffRole.Pending
+                                  ? 'text-amber-300'
+                                  : 'text-white'
+                              }`}
+                            >
+                              {STAFF_ROLE_LABELS[staff.role]}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-slate-300">
+                            {staff.officeUnit}
+                          </td>
+                          <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                            <span
+                              className={`font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 border rounded-[2px] ${
+                                staff.active
+                                  ? 'border-emerald-400/40 text-emerald-300 bg-emerald-950/30'
+                                  : 'border-[#FACC15]/40 text-[#FACC15] bg-[#FACC15]/10'
+                              }`}
+                            >
+                              {staff.active ? 'Active' : 'Pending'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              {staff.role === StaffRole.Pending && (
+                                <>
+                                  <motion.button
+                                    type="button"
+                                    whileTap={{ scale: 0.96 }}
+                                    onClick={() => handleQuickApprove(staff, StaffRole.Officer)}
+                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded-[2px] transition-colors"
+                                  >
+                                    Approve Officer
+                                  </motion.button>
+                                  <motion.button
+                                    type="button"
+                                    whileTap={{ scale: 0.96 }}
+                                    onClick={() => handleQuickApprove(staff, StaffRole.Clerk)}
+                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px] transition-colors"
+                                  >
+                                    Approve Clerk
+                                  </motion.button>
+                                </>
+                              )}
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.96 }}
+                                onClick={() => openRoleEditor(staff)}
+                                className="px-3 py-1 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors"
+                              >
+                                Manage Access
+                              </motion.button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
         </div>
       )}
 
       {/* Modal: Register New Citizen */}
-      {showRegisterModal && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040C18]/75">
-          <div className="bg-[#112240] border border-[#233554] rounded-md w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#233554]">
-              <h2 className="font-display text-lg font-bold text-white">
-                Register Citizen Profile
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowRegisterModal(false)}
-                aria-label="Close registration form"
-                className="p-1.5 text-slate-300 hover:bg-[#173054] rounded"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            {regError && (
-              <div className="mt-4 p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded">
-                {regError}
-              </div>
-            )}
-
-            <form onSubmit={handleRegisterSubmit} className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  First Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Middle Name
-                </label>
-                <input
-                  type="text"
-                  value={middleName}
-                  onChange={(e) => setMiddleName(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Last Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Birth Date
-                </label>
-                <input
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Contact Number *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="09XX-XXX-XXXX"
-                  value={contactNumber}
-                  onChange={(e) => setContactNumber(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Street / House Address *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  District
-                </label>
-                <select
-                  value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
-                  className={INPUT_CLASS}
-                >
-                  {DISTRICTS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Valid ID Type
-                </label>
-                <select
-                  value={idType}
-                  onChange={(e) => setIdType(e.target.value)}
-                  className={INPUT_CLASS}
-                >
-                  {ID_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  ID Reference Number *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={idNumber}
-                  onChange={(e) => setIdNumber(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div className="sm:col-span-3 pt-3 border-t border-[#233554] flex justify-end gap-2">
+      <AnimatePresence>
+        {showRegisterModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#02060D]/80 backdrop-blur-[2px]"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.18 }}
+              className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] w-full max-w-2xl max-h-[90dvh] overflow-y-auto p-5 sm:p-6"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-[#1C345E]">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#FACC15]">
+                    Civil Registry Intake
+                  </p>
+                  <h2 className="font-serif text-lg font-semibold text-white mt-0.5">
+                    Register Citizen Profile
+                  </h2>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowRegisterModal(false)}
-                  className="px-4 py-2 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md"
+                  aria-label="Close registration form"
+                  className="p-1.5 border border-[#1C345E] text-slate-300 hover:border-[#FACC15] hover:text-white rounded-[2px]"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md"
-                >
-                  Save Citizen Record
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              {regError && (
+                <div className="mt-4 p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded-[2px]">
+                  {regError}
+                </div>
+              )}
+
+              <form onSubmit={handleRegisterSubmit} className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    First Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Middle Name
+                  </label>
+                  <input
+                    type="text"
+                    value={middleName}
+                    onChange={(e) => setMiddleName(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Last Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Birth Date
+                  </label>
+                  <input
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Contact Number *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="09XX-XXX-XXXX"
+                    value={contactNumber}
+                    onChange={(e) => setContactNumber(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Street / House Address *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    District
+                  </label>
+                  <select
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    {DISTRICTS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Valid ID Type
+                  </label>
+                  <select
+                    value={idType}
+                    onChange={(e) => setIdType(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    {ID_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    ID Reference Number *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={idNumber}
+                    onChange={(e) => setIdNumber(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div className="sm:col-span-3 pt-3 border-t border-[#1C345E] flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRegisterModal(false)}
+                    className="px-4 py-2 text-xs font-medium text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px]"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="submit"
+                    whileTap={{ scale: 0.97 }}
+                    className="px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px]"
+                  >
+                    Save Citizen Record
+                  </motion.button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Modal: Edit Citizen Contact Details */}
-      {editingCitizen && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040C18]/75">
-          <div className="bg-[#112240] border border-[#233554] rounded-md w-full max-w-md p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#233554]">
-              <div>
-                <h2 className="font-display text-base font-bold text-white">
-                  Edit Citizen Contact Info
-                </h2>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  {editingCitizen.citizenCode} · {editingCitizen.getFullName()}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingCitizen(null)}
-                aria-label="Close edit citizen modal"
-                className="p-1.5 text-slate-300 hover:bg-[#173054] rounded"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            {editCitizenError && (
-              <div className="mt-4 p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded">
-                {editCitizenError}
-              </div>
-            )}
-
-            <form onSubmit={handleSaveCitizenEdit} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Contact Number *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editContact}
-                  onChange={(e) => setEditContact(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  value={editCitizenEmail}
-                  onChange={(e) => setEditCitizenEmail(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Street / House Address *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editAddress}
-                  onChange={(e) => setEditAddress(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  District / Barangay
-                </label>
-                <select
-                  value={editDistrict}
-                  onChange={(e) => setEditDistrict(e.target.value)}
-                  className={INPUT_CLASS}
-                >
-                  {DISTRICTS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="pt-3 border-t border-[#233554] flex justify-end gap-2">
+      <AnimatePresence>
+        {editingCitizen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#02060D]/80 backdrop-blur-[2px]"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.18 }}
+              className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-[#1C345E]">
+                <div>
+                  <h2 className="font-serif text-lg font-semibold text-white">
+                    Edit Citizen Contact Info
+                  </h2>
+                  <p className="font-mono text-[11px] text-[#FACC15] mt-0.5">
+                    {editingCitizen.citizenCode} · {editingCitizen.getFullName()}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setEditingCitizen(null)}
-                  className="px-4 py-2 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md"
+                  aria-label="Close edit citizen modal"
+                  className="p-1.5 border border-[#1C345E] text-slate-300 hover:border-[#FACC15] hover:text-white rounded-[2px]"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingCitizen}
-                  className="px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-60 rounded-md"
-                >
-                  {savingCitizen ? 'Saving...' : 'Save Changes'}
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* Modal: Admin Role & Access Editor */}
-      {editingStaff && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040C18]/75">
-          <div className="bg-[#112240] border border-[#233554] rounded-md w-full max-w-md p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#233554]">
-              <div>
-                <h2 className="font-display text-base font-bold text-white">
-                  Manage Staff Access
-                </h2>
-                <p className="text-xs text-slate-300 mt-0.5">{editingStaff.email}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingStaff(null)}
-                aria-label="Close access modal"
-                className="p-1.5 text-slate-300 hover:bg-[#173054] rounded"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            {adminError && (
-              <div className="mt-4 p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded">
-                {adminError}
-              </div>
-            )}
-
-            <form onSubmit={handleRoleSave} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Assigned Role
-                </label>
-                <select
-                  value={editRole}
-                  disabled={editingStaff.uid === activeStaff.uid}
-                  onChange={(e) => setEditRole(e.target.value as StaffRole)}
-                  className={`${INPUT_CLASS} disabled:opacity-60`}
-                >
-                  <option value={StaffRole.Admin}>Administrator (Full Control)</option>
-                  <option value={StaffRole.Officer}>Processing Officer (Review, Approve, Release)</option>
-                  <option value={StaffRole.Clerk}>Records Clerk (Intake & Release)</option>
-                  <option value={StaffRole.Pending}>Pending Approval (No Access)</option>
-                </select>
-                {editingStaff.uid === activeStaff.uid && (
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Current Administrator role cannot be downgraded while signed in.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Employee Code
-                </label>
-                <input
-                  type="text"
-                  value={editEmpCode}
-                  onChange={(e) => setEditEmpCode(e.target.value)}
-                  className={`${INPUT_CLASS} font-mono`}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-200 mb-1">
-                  Assigned Office Unit
-                </label>
-                <input
-                  type="text"
-                  value={editOfficeUnit}
-                  onChange={(e) => setEditOfficeUnit(e.target.value)}
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              {editRole !== StaffRole.Pending && (
-                <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={editActive}
-                    onChange={(e) => setEditActive(e.target.checked)}
-                    disabled={editingStaff.uid === activeStaff.uid}
-                    className="w-4 h-4 rounded border-[#233554] bg-[#0A192F] accent-[#FACC15]"
-                  />
-                  <span>Account Active (permitted to access agency records)</span>
-                </label>
+              {editCitizenError && (
+                <div className="mt-4 p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded-[2px]">
+                  {editCitizenError}
+                </div>
               )}
 
-              <div className="pt-3 border-t border-[#233554] flex justify-end gap-2">
+              <form onSubmit={handleSaveCitizenEdit} className="mt-4 space-y-3.5">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Contact Number *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editContact}
+                    onChange={(e) => setEditContact(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    value={editCitizenEmail}
+                    onChange={(e) => setEditCitizenEmail(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Street / House Address *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editAddress}
+                    onChange={(e) => setEditAddress(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    District / Barangay
+                  </label>
+                  <select
+                    value={editDistrict}
+                    onChange={(e) => setEditDistrict(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    {DISTRICTS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="pt-3 border-t border-[#1C345E] flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingCitizen(null)}
+                    className="px-4 py-2 text-xs font-medium text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px]"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="submit"
+                    whileTap={{ scale: 0.97 }}
+                    disabled={savingCitizen}
+                    className="px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-60 rounded-[2px]"
+                  >
+                    {savingCitizen ? 'Saving...' : 'Save Changes'}
+                  </motion.button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal: Admin Role & Access Editor */}
+      <AnimatePresence>
+        {editingStaff && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#02060D]/80 backdrop-blur-[2px]"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.18 }}
+              className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-[#1C345E]">
+                <div>
+                  <h2 className="font-serif text-lg font-semibold text-white">
+                    Manage Staff Access
+                  </h2>
+                  <p className="font-mono text-[11px] text-[#FACC15] mt-0.5 break-all">
+                    {editingStaff.email}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setEditingStaff(null)}
-                  className="px-4 py-2 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md"
+                  aria-label="Close access modal"
+                  className="p-1.5 border border-[#1C345E] text-slate-300 hover:border-[#FACC15] hover:text-white rounded-[2px]"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingRole}
-                  className="px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-60 rounded-md"
-                >
-                  {savingRole ? 'Saving...' : 'Save Role & Access'}
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              {adminError && (
+                <div className="mt-4 p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded-[2px]">
+                  {adminError}
+                </div>
+              )}
+
+              <form onSubmit={handleRoleSave} className="mt-4 space-y-3.5">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Assigned Role
+                  </label>
+                  <select
+                    value={editRole}
+                    disabled={editingStaff.uid === activeStaff.uid}
+                    onChange={(e) => setEditRole(e.target.value as StaffRole)}
+                    className={`${INPUT_CLASS} disabled:opacity-60`}
+                  >
+                    <option value={StaffRole.Admin}>Administrator (Full Control)</option>
+                    <option value={StaffRole.Officer}>Processing Officer (Review, Approve, Release)</option>
+                    <option value={StaffRole.Clerk}>Records Clerk (Intake &amp; Release)</option>
+                    <option value={StaffRole.Pending}>Pending Approval (No Access)</option>
+                  </select>
+                  {editingStaff.uid === activeStaff.uid && (
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Current Administrator role cannot be downgraded while signed in.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Employee Code
+                  </label>
+                  <input
+                    type="text"
+                    value={editEmpCode}
+                    onChange={(e) => setEditEmpCode(e.target.value)}
+                    className={`${INPUT_CLASS} font-mono`}
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1">
+                    Assigned Office Unit
+                  </label>
+                  <input
+                    type="text"
+                    value={editOfficeUnit}
+                    onChange={(e) => setEditOfficeUnit(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                {editRole !== StaffRole.Pending && (
+                  <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={editActive}
+                      onChange={(e) => setEditActive(e.target.checked)}
+                      disabled={editingStaff.uid === activeStaff.uid}
+                      className="w-4 h-4 rounded-[2px] border-[#1C345E] bg-[#050E1D] accent-[#FACC15]"
+                    />
+                    <span>Account Active (permitted to access agency records)</span>
+                  </label>
+                )}
+
+                <div className="pt-3 border-t border-[#1C345E] flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingStaff(null)}
+                    className="px-4 py-2 text-xs font-medium text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px]"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="submit"
+                    whileTap={{ scale: 0.97 }}
+                    disabled={savingRole}
+                    className="px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-60 rounded-[2px]"
+                  >
+                    {savingRole ? 'Saving...' : 'Save Role & Access'}
+                  </motion.button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Modal / Printable Slip: Official Document Release Acknowledgement */}
-      {slipRequest && slipRequest.releaseRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040C18]/75 print:static print:bg-white print:p-0">
-          <div className="bg-white text-slate-900 border border-slate-200 rounded-md w-full max-w-lg p-6 print:border-0 print:max-w-none">
-            <div className="flex items-start justify-between pb-4 border-b border-slate-300">
-              <div>
-                <p className="text-xs font-semibold text-slate-500">
-                  OFFICE OF PUBLIC SERVICES & CIVIL RECORDS
-                </p>
-                <h2 className="font-display text-lg font-bold text-slate-900 mt-0.5">
-                  Official Release Acknowledgement Slip
-                </h2>
+      <AnimatePresence>
+        {slipRequest && slipRequest.releaseRecord && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#02060D]/80 backdrop-blur-[2px] print:static print:bg-white print:p-0"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.18 }}
+              className="bg-white text-slate-900 border border-slate-300 border-t-4 border-t-[#050E1D] rounded-[2px] w-full max-w-lg max-h-[90dvh] overflow-y-auto p-5 sm:p-6 print:border-0 print:max-w-none print:max-h-none"
+            >
+              <div className="flex items-start justify-between pb-4 border-b border-slate-300">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-slate-500">
+                    OFFICE OF PUBLIC SERVICES &amp; CIVIL RECORDS
+                  </p>
+                  <h2 className="font-serif text-xl font-bold text-slate-900 mt-0.5">
+                    Official Release Acknowledgement Slip
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSlipRequest(null)}
+                  aria-label="Close release slip"
+                  className="no-print p-1.5 text-slate-500 hover:bg-slate-100 rounded-[2px]"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSlipRequest(null)}
-                aria-label="Close release slip"
-                className="no-print p-1.5 text-slate-500 hover:bg-slate-100 rounded"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
 
-            <dl className="mt-4 space-y-2.5 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Release Control No.</dt>
-                <dd className="font-mono font-semibold text-slate-900 tabular-nums">
-                  {slipRequest.releaseRecord.releaseNumber}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Application Reference</dt>
-                <dd className="font-mono text-slate-900 tabular-nums">
-                  {slipRequest.referenceNumber}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Document / Service</dt>
-                <dd className="font-medium text-slate-900 text-right">
-                  {slipRequest.serviceName}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Applicant</dt>
-                <dd className="text-slate-900 text-right">
-                  {getCitizen(slipRequest.citizenId)?.getFullName() || 'Registered Applicant'}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Official Receipt (OR) No.</dt>
-                <dd className="font-mono text-slate-900 tabular-nums">
-                  {slipRequest.releaseRecord.orNumber}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Fee Assessed</dt>
-                <dd className="font-mono text-slate-900 tabular-nums">
-                  {formatCurrency(slipRequest.feeAmount)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4 pt-2 border-t border-slate-200">
-                <dt className="text-slate-500">Claimed By</dt>
-                <dd className="font-semibold text-slate-900 text-right">
-                  {slipRequest.releaseRecord.claimedBy}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Releasing Officer</dt>
-                <dd className="text-slate-900 text-right">
-                  {slipRequest.releaseRecord.releasedByName}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Date & Time Released</dt>
-                <dd className="font-mono text-slate-900 tabular-nums text-right">
-                  {formatDateTime(slipRequest.releaseRecord.releasedAt)}
-                </dd>
-              </div>
-            </dl>
+              <dl className="mt-4 space-y-2.5 text-sm">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Release Control No.</dt>
+                  <dd className="font-mono font-semibold text-slate-900 tabular-nums">
+                    {slipRequest.releaseRecord.releaseNumber}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Application Reference</dt>
+                  <dd className="font-mono text-slate-900 tabular-nums">
+                    {slipRequest.referenceNumber}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Document / Service</dt>
+                  <dd className="font-medium text-slate-900 text-right">
+                    {slipRequest.serviceName}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Applicant</dt>
+                  <dd className="text-slate-900 text-right">
+                    {getCitizen(slipRequest.citizenId)?.getFullName() || 'Registered Applicant'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Official Receipt (OR) No.</dt>
+                  <dd className="font-mono text-slate-900 tabular-nums">
+                    {slipRequest.releaseRecord.orNumber}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Fee Assessed</dt>
+                  <dd className="font-mono text-slate-900 tabular-nums">
+                    {formatCurrency(slipRequest.feeAmount)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 pt-2 border-t border-slate-200">
+                  <dt className="text-slate-500">Claimed By</dt>
+                  <dd className="font-semibold text-slate-900 text-right">
+                    {slipRequest.releaseRecord.claimedBy}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Releasing Officer</dt>
+                  <dd className="text-slate-900 text-right">
+                    {slipRequest.releaseRecord.releasedByName}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Date &amp; Time Released</dt>
+                  <dd className="font-mono text-slate-900 tabular-nums text-right">
+                    {formatDateTime(slipRequest.releaseRecord.releasedAt)}
+                  </dd>
+                </div>
+              </dl>
 
-            <div className="no-print mt-6 pt-4 border-t border-slate-200 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setSlipRequest(null)}
-                className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md"
-              >
-                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Print Slip</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="no-print mt-6 pt-4 border-t border-slate-200 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSlipRequest(null)}
+                  className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-[2px]"
+                >
+                  Close
+                </button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px]"
+                >
+                  <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Print Slip</span>
+                </motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Check, Printer, Search, Trash2, X } from 'lucide-react';
 import { formatCurrency, formatDateTime, formatShortDate } from '../components/Formatters';
 import { StatusLabel } from '../components/StatusLabel';
@@ -41,6 +41,9 @@ const WORKFLOW_STAGES: RequestStatus[] = [
   RequestStatus.Released,
 ];
 
+const INPUT_CLASS =
+  'w-full px-3 py-2 text-xs sm:text-sm text-white bg-[#050E1D] border border-[#1C345E] rounded-[2px] placeholder:text-slate-400 focus:outline-none focus:border-[#FACC15] transition-colors';
+
 export function TrackStatusView({
   requests,
   selectedRequestId,
@@ -53,6 +56,7 @@ export function TrackStatusView({
   onDeleteRequest,
   onNavigateNewRequest,
 }: TrackStatusViewProps) {
+  const detailPanelRef = useRef<HTMLElement | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<RequestStatus | 'ALL'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<ServiceCategory | 'ALL'>('ALL');
@@ -125,6 +129,15 @@ export function TrackStatusView({
     }
   }, [activeRequest?.id, activeRequest?.status, suggestedOrNumber]);
 
+  const handleSelectCase = (id: string) => {
+    onSelectRequest(id);
+    if (window.innerWidth < 1024) {
+      setTimeout(() => {
+        detailPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
+
   const handleTransition = async (nextStatus: RequestStatus) => {
     if (!activeRequest) return;
     setActionError(null);
@@ -180,20 +193,24 @@ export function TrackStatusView({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-6"
     >
-      <div className="no-print">
-        <h1 className="font-display text-2xl font-bold text-white tracking-tight">
-          Application & Case Tracking
+      {/* Editorial Header */}
+      <header className="no-print pb-4 border-b border-[#1C345E]">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+          § Docket Control
+        </p>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-white tracking-tight mt-1">
+          Application &amp; Case Tracking
         </h1>
-        <p className="mt-1 text-sm text-slate-300">
+        <p className="mt-1 text-xs sm:text-sm text-slate-300">
           Search applications by reference number or applicant name, inspect supporting documents, and update case status.
         </p>
-      </div>
+      </header>
 
-      {/* Filter Toolbar */}
-      <section className="no-print bg-[#112240] border border-[#233554] rounded-md p-4 space-y-3">
+      {/* Filter & Docket Search Toolbar */}
+      <section className="no-print bg-[#071326] border border-[#1C345E] rounded-[2px] p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <Search
@@ -206,7 +223,7 @@ export function TrackStatusView({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search reference no. (e.g. REQ-2026-0104), citizen name, or service..."
               aria-label="Search applications"
-              className="w-full pl-9 pr-3 py-2 text-sm text-white bg-[#0A192F] border border-[#233554] rounded-md placeholder:text-slate-400 focus:outline-none focus:border-[#FACC15]"
+              className={`${INPUT_CLASS} pl-9`}
             />
           </div>
 
@@ -214,7 +231,7 @@ export function TrackStatusView({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as ServiceCategory | 'ALL')}
             aria-label="Filter by service category"
-            className="px-3 py-2 text-sm text-white bg-[#0A192F] border border-[#233554] rounded-md focus:outline-none focus:border-[#FACC15] md:w-52"
+            className="px-3 py-2 text-xs sm:text-sm text-white bg-[#050E1D] border border-[#1C345E] rounded-[2px] focus:outline-none focus:border-[#FACC15] md:w-56"
           >
             <option value="ALL">All Categories</option>
             {Object.values(ServiceCategory).map((cat) => (
@@ -225,7 +242,7 @@ export function TrackStatusView({
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#0A192F] border border-[#233554] rounded-md">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#050E1D] border border-[#1C345E] rounded-[2px]">
           {STATUS_FILTERS.map((status) => {
             const active = statusFilter === status;
             return (
@@ -233,19 +250,27 @@ export function TrackStatusView({
                 key={status}
                 type="button"
                 onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[#FACC15] text-[#0A192F] font-semibold'
-                    : 'text-slate-300 hover:text-white'
+                className={`relative px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-[2px] transition-colors whitespace-nowrap ${
+                  active ? 'text-[#050E1D] font-semibold' : 'text-slate-300 hover:text-white'
                 }`}
               >
-                {status === 'ALL' ? 'All Applications' : status}{' '}
-                <span
-                  className={`font-mono ml-1 tabular-nums ${
-                    active ? 'text-[#0A192F]/80' : 'text-slate-400'
-                  }`}
-                >
-                  {statusCounts[status] ?? 0}
+                {active && (
+                  <motion.span
+                    layoutId="track-status-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                    className="absolute inset-0 bg-[#FACC15] rounded-[2px]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">
+                  {status === 'ALL' ? 'All' : status}{' '}
+                  <span
+                    className={`font-mono ml-1 tabular-nums ${
+                      active ? 'text-[#050E1D]/80' : 'text-slate-400'
+                    }`}
+                  >
+                    {statusCounts[status] ?? 0}
+                  </span>
                 </span>
               </button>
             );
@@ -253,108 +278,154 @@ export function TrackStatusView({
         </div>
       </section>
 
-      {/* Split Workspace: Applications List + Case Detail Panel */}
+      {/* Split Workspace: Docket Index List + Formal Case Folio */}
       <div className="no-print grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Table List */}
-        <section className="lg:col-span-7 bg-[#112240] border border-[#233554] rounded-md overflow-hidden">
+        {/* Docket Index */}
+        <section className="lg:col-span-6 bg-[#071326] border border-[#1C345E] rounded-[2px] overflow-hidden">
           {filteredRequests.length === 0 ? (
             <div className="p-8 text-center">
-              <p className="text-sm font-medium text-white">
+              <p className="font-serif text-base font-semibold text-white">
                 No matching applications found.
               </p>
               <p className="text-xs text-slate-300 mt-1">
                 Try clearing your search filters or log a new service request.
               </p>
               <div className="mt-4 flex justify-center gap-2">
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => {
                     setSearchQuery('');
                     setStatusFilter('ALL');
                     setCategoryFilter('ALL');
                   }}
-                  className="px-3 py-1.5 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md"
+                  className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px]"
                 >
                   Clear Filters
-                </button>
-                <button
+                </motion.button>
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.97 }}
                   onClick={onNavigateNewRequest}
-                  className="px-3 py-1.5 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md"
+                  className="px-3.5 py-1.5 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px]"
                 >
                   New Request
-                </button>
+                </motion.button>
               </div>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#233554] bg-[#0A192F]/50 text-[12px] font-semibold text-slate-300">
-                    <th className="py-2.5 px-4 whitespace-nowrap">Reference No.</th>
-                    <th className="py-2.5 px-4">Applicant & Service</th>
-                    <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
-                    <th className="py-2.5 px-4 text-right whitespace-nowrap">Updated</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#233554] text-sm">
-                  {filteredRequests.map((req) => {
-                    const citizen = getCitizen(req.citizenId);
-                    const isSelected = activeRequest?.id === req.id;
-                    return (
-                      <tr
-                        key={req.id}
-                        onClick={() => onSelectRequest(req.id)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#1D3557]' : 'hover:bg-[#173054]/60'
-                        }`}
-                      >
-                        <td className="py-3 px-4 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
+            <>
+              {/* Mobile Cards (< md) */}
+              <div className="md:hidden divide-y divide-[#1C345E]">
+                {filteredRequests.map((req) => {
+                  const citizen = getCitizen(req.citizenId);
+                  const isSelected = activeRequest?.id === req.id;
+                  return (
+                    <button
+                      key={req.id}
+                      type="button"
+                      onClick={() => handleSelectCase(req.id)}
+                      className={`w-full text-left p-4 space-y-1.5 transition-colors border-l-2 ${
+                        isSelected
+                          ? 'bg-[#0F2242] border-l-[#FACC15]'
+                          : 'border-l-transparent hover:bg-[#09172E]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
                           {req.referenceNumber}
-                        </td>
-                        <td className="py-3 px-4 min-w-[180px]">
-                          <p className="font-medium text-white text-[13px]">
-                            {citizen ? citizen.getFullName() : 'Unknown Applicant'}
-                          </p>
-                          <p className="text-xs text-slate-300 mt-0.5">
-                            {req.serviceName}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <StatusLabel status={req.status} compact />
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs text-slate-300 text-right tabular-nums whitespace-nowrap">
+                        </span>
+                        <StatusLabel status={req.status} compact />
+                      </div>
+                      <p className="text-sm font-semibold text-white">
+                        {citizen ? citizen.getFullName() : 'Unknown Applicant'}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
+                        <span className="truncate">{req.serviceName}</span>
+                        <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
                           {formatShortDate(req.updatedAt)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tablet / Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#1C345E] bg-[#050E1D]/70 font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                      <th className="py-3 px-4 whitespace-nowrap">Docket No.</th>
+                      <th className="py-3 px-4">Applicant &amp; Service</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                      <th className="py-3 px-4 text-right whitespace-nowrap">Updated</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1C345E] text-sm">
+                    {filteredRequests.map((req) => {
+                      const citizen = getCitizen(req.citizenId);
+                      const isSelected = activeRequest?.id === req.id;
+                      return (
+                        <tr
+                          key={req.id}
+                          onClick={() => handleSelectCase(req.id)}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'bg-[#0F2242] shadow-[inset_3px_0_0_#FACC15]'
+                              : 'hover:bg-[#09172E]'
+                          }`}
+                        >
+                          <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
+                            {req.referenceNumber}
+                          </td>
+                          <td className="py-3.5 px-4 min-w-[170px]">
+                            <p className="font-semibold text-white text-[13px]">
+                              {citizen ? citizen.getFullName() : 'Unknown Applicant'}
+                            </p>
+                            <p className="text-xs text-slate-300 mt-0.5">
+                              {req.serviceName}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <StatusLabel status={req.status} compact />
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-xs text-slate-300 text-right tabular-nums whitespace-nowrap">
+                            {formatShortDate(req.updatedAt)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
 
-        {/* Case Detail & Status Transition Panel */}
-        <aside className="lg:col-span-5 bg-[#112240] border border-[#233554] rounded-md p-5 space-y-5">
+        {/* Formal Case Folio Panel */}
+        <aside
+          ref={detailPanelRef}
+          className="lg:col-span-6 bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] p-4 sm:p-6 space-y-5 scroll-mt-20 lg:sticky lg:top-24"
+        >
           {!activeRequest ? (
-            <p className="text-sm text-slate-300 py-6 text-center">
-              Select an application record from the list to view details and update status.
+            <p className="text-sm text-slate-300 py-8 text-center">
+              Select an application record from the docket list to view details and update status.
             </p>
           ) : (
             <>
-              {/* Header */}
-              <div className="pb-4 border-b border-[#233554] flex items-start justify-between gap-3">
-                <div>
+              {/* Folio Header */}
+              <div className="pb-4 border-b border-[#1C345E] flex items-start justify-between gap-3">
+                <div className="min-w-0">
                   <p className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
-                    {activeRequest.referenceNumber}
+                    FOLIO // {activeRequest.referenceNumber}
                   </p>
-                  <h2 className="font-display text-lg font-bold text-white mt-0.5">
+                  <h2 className="font-serif text-xl font-semibold text-white mt-1">
                     {activeRequest.serviceName}
                   </h2>
-                  <p className="text-xs text-slate-300 mt-1">
+                  <p className="font-mono text-[11px] text-slate-300 mt-1">
                     {activeRequest.category} · Filed {formatShortDate(activeRequest.submittedAt)} ·{' '}
-                    <span className="font-mono tabular-nums text-white">
+                    <span className="text-white font-semibold tabular-nums">
                       {formatCurrency(activeRequest.feeAmount)}
                     </span>
                   </p>
@@ -362,25 +433,27 @@ export function TrackStatusView({
                 <StatusLabel status={activeRequest.status} />
               </div>
 
-              {/* 4-Stage Linear Stepper */}
+              {/* 4-Stage Architectural Milestone Bar */}
               <div>
-                <p className="text-xs font-medium text-slate-300 mb-2">Processing Stage</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-400 mb-2">
+                  Processing Milestone
+                </p>
                 <div className="grid grid-cols-4 gap-1.5">
                   {WORKFLOW_STAGES.map((stage, idx) => {
                     const reached = idx <= currentStageIdx;
                     return (
-                      <div key={stage} className="space-y-1">
+                      <div key={stage} className="space-y-1.5">
                         <div
-                          className={`h-1.5 rounded-xs transition-colors duration-200 ${
-                            reached ? 'bg-[#FACC15]' : 'bg-[#0A192F]'
+                          className={`h-1.5 rounded-[2px] transition-colors duration-200 ${
+                            reached ? 'bg-[#FACC15]' : 'bg-[#050E1D] border border-[#1C345E]'
                           }`}
                         />
                         <p
-                          className={`text-[11px] truncate ${
-                            reached ? 'font-semibold text-white' : 'text-slate-400'
+                          className={`font-mono text-[10px] truncate ${
+                            reached ? 'font-semibold text-white' : 'text-slate-500'
                           }`}
                         >
-                          {stage}
+                          0{idx + 1} {stage}
                         </p>
                       </div>
                     );
@@ -388,14 +461,16 @@ export function TrackStatusView({
                 </div>
               </div>
 
-              {/* Applicant & Request Details */}
-              <div className="pt-3 border-t border-[#233554] space-y-2.5 text-xs">
+              {/* Applicant & Request Brief */}
+              <div className="pt-4 border-t border-[#1C345E] space-y-2.5 text-xs">
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-400">Applicant</span>
+                  <span className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                    Applicant
+                  </span>
                   <span className="font-semibold text-white text-right">
                     {activeCitizen ? activeCitizen.getFullName() : 'Unknown'}{' '}
                     {activeCitizen && (
-                      <span className="font-mono text-slate-300 font-normal">
+                      <span className="font-mono text-[#FACC15] font-normal">
                         ({activeCitizen.citizenCode})
                       </span>
                     )}
@@ -404,13 +479,17 @@ export function TrackStatusView({
                 {activeCitizen && (
                   <>
                     <div className="flex justify-between gap-2">
-                      <span className="text-slate-400">Contact</span>
+                      <span className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                        Contact
+                      </span>
                       <span className="font-mono text-slate-200 tabular-nums text-right">
                         {activeCitizen.contactNumber}
                       </span>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <span className="text-slate-400">Address</span>
+                      <span className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                        Address
+                      </span>
                       <span className="text-slate-200 text-right">
                         {activeCitizen.getFormattedAddress()}
                       </span>
@@ -418,17 +497,21 @@ export function TrackStatusView({
                   </>
                 )}
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-400 shrink-0">Purpose</span>
+                  <span className="font-mono text-[11px] uppercase text-slate-400 shrink-0">
+                    Purpose
+                  </span>
                   <span className="text-white text-right">{activeRequest.purpose}</span>
                 </div>
-                <div className="pt-1">
-                  <span className="text-slate-400 block mb-1">Verified Requirements</span>
+                <div className="pt-2">
+                  <span className="font-mono text-[11px] uppercase text-slate-400 block mb-1.5">
+                    Verified Requirements
+                  </span>
                   {activeRequest.submittedRequirements.length === 0 ? (
                     <span className="text-slate-400">None checked</span>
                   ) : (
-                    <ul className="space-y-1 text-slate-200">
+                    <ul className="space-y-1 text-slate-200 bg-[#050E1D] border border-[#1C345E] rounded-[2px] p-3">
                       {activeRequest.submittedRequirements.map((req) => (
-                        <li key={req} className="flex items-center gap-1.5">
+                        <li key={req} className="flex items-center gap-2">
                           <Check className="w-3.5 h-3.5 text-[#FACC15] shrink-0" aria-hidden="true" />
                           <span>{req}</span>
                         </li>
@@ -440,31 +523,31 @@ export function TrackStatusView({
 
               {/* Status Action Controls */}
               {allowedNext.length > 0 ? (
-                <div className="pt-4 border-t border-[#233554] space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold text-white">
-                      Update Application Status
+                <div className="pt-4 border-t border-[#1C345E] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-mono text-[11px] uppercase tracking-wider font-semibold text-white">
+                      Stage Transition Control
                     </h3>
-                    <span className="text-[11px] text-[#FACC15] truncate">
-                      {activeStaff.displayName} ({activeStaff.getRoleLabel()})
+                    <span className="font-mono text-[11px] text-[#FACC15] truncate">
+                      {activeStaff.displayName} [{activeStaff.getRoleLabel()}]
                     </span>
                   </div>
 
                   {actionError && (
                     <div
                       role="alert"
-                      className="p-2.5 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded"
+                      className="p-2.5 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded-[2px]"
                     >
                       {actionError}
                     </div>
                   )}
 
                   {allowedNext.includes(RequestStatus.Released) && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 bg-[#0A192F] border border-[#233554] rounded">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 bg-[#050E1D] border border-[#1C345E] rounded-[2px]">
                       <div>
                         <label
                           htmlFor="release-claimed-by"
-                          className="block text-[11px] font-medium text-slate-200 mb-1"
+                          className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1"
                         >
                           Claimed By (Full Name) *
                         </label>
@@ -473,13 +556,13 @@ export function TrackStatusView({
                           type="text"
                           value={claimedBy}
                           onChange={(e) => setClaimedBy(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs text-white bg-[#112240] border border-[#233554] rounded focus:outline-none focus:border-[#FACC15]"
+                          className="w-full px-2.5 py-1.5 text-xs text-white bg-[#071326] border border-[#1C345E] rounded-[2px] focus:outline-none focus:border-[#FACC15]"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor="release-or-num"
-                          className="block text-[11px] font-medium text-slate-200 mb-1"
+                          className="block font-mono text-[10px] uppercase tracking-wider text-slate-300 mb-1"
                         >
                           Official Receipt (OR) No.
                         </label>
@@ -488,7 +571,7 @@ export function TrackStatusView({
                           type="text"
                           value={orNumber}
                           onChange={(e) => setOrNumber(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono text-white bg-[#112240] border border-[#233554] rounded focus:outline-none focus:border-[#FACC15]"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono text-white bg-[#071326] border border-[#1C345E] rounded-[2px] focus:outline-none focus:border-[#FACC15]"
                         />
                       </div>
                     </div>
@@ -497,7 +580,7 @@ export function TrackStatusView({
                   <div>
                     <label
                       htmlFor="status-remarks"
-                      className="block text-[11px] font-medium text-slate-300 mb-1"
+                      className="block font-mono text-[10px] uppercase tracking-wider text-slate-400 mb-1"
                     >
                       Action Remarks (recorded in audit trail)
                     </label>
@@ -507,7 +590,7 @@ export function TrackStatusView({
                       value={remarks}
                       onChange={(e) => setRemarks(e.target.value)}
                       placeholder="Enter evaluation note or verification remark..."
-                      className="w-full px-3 py-2 text-xs text-white bg-[#0A192F] border border-[#233554] rounded-md placeholder:text-slate-400 focus:outline-none focus:border-[#FACC15]"
+                      className={INPUT_CLASS}
                     />
                   </div>
 
@@ -518,9 +601,11 @@ export function TrackStatusView({
                       const requiresOfficerOrAdmin =
                         nextStatus === RequestStatus.Approved && !activeStaff.canApprove();
                       return (
-                        <button
+                        <motion.button
                           key={nextStatus}
                           type="button"
+                          whileHover={requiresOfficerOrAdmin ? undefined : { y: -1 }}
+                          whileTap={requiresOfficerOrAdmin ? undefined : { scale: 0.97 }}
                           disabled={updating || requiresOfficerOrAdmin}
                           title={
                             requiresOfficerOrAdmin
@@ -528,17 +613,17 @@ export function TrackStatusView({
                               : undefined
                           }
                           onClick={() => handleTransition(nextStatus)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap disabled:opacity-50 ${
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-[2px] transition-colors whitespace-nowrap disabled:opacity-50 ${
                             isForward
-                              ? 'bg-[#FACC15] text-[#0A192F] hover:bg-[#EAB308]'
-                              : 'bg-[#173054] text-white border border-[#233554] hover:bg-[#1E3A5F]'
+                              ? 'bg-[#FACC15] text-[#050E1D] hover:bg-[#EAB308]'
+                              : 'bg-[#09172E] text-white border border-[#1C345E] hover:border-[#FACC15]'
                           }`}
                         >
                           <span>
                             {isForward ? `Mark as ${nextStatus}` : `Return to ${nextStatus}`}
                           </span>
                           {isForward && <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
-                        </button>
+                        </motion.button>
                       );
                     })}
                   </div>
@@ -550,19 +635,20 @@ export function TrackStatusView({
                 </div>
               ) : (
                 activeRequest.releaseRecord && (
-                  <div className="pt-4 border-t border-[#233554] space-y-2 text-xs bg-[#0A192F] p-3 rounded border border-[#233554]">
+                  <div className="p-3.5 bg-[#050E1D] border border-[#FACC15]/40 rounded-[2px] space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-[#FACC15]">
+                      <p className="font-mono text-[11px] uppercase tracking-wider font-semibold text-[#FACC15]">
                         Official Release Recorded
                       </p>
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => setShowSlipModal(true)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors"
                       >
                         <Printer className="w-3 h-3" aria-hidden="true" />
                         <span>View / Print Slip</span>
-                      </button>
+                      </motion.button>
                     </div>
                     <p className="text-slate-300">
                       Release No.:{' '}
@@ -575,21 +661,24 @@ export function TrackStatusView({
                       </span>
                     </p>
                     <p className="text-slate-300">
-                      Claimed by <span className="font-medium text-white">{activeRequest.releaseRecord.claimedBy}</span> on{' '}
-                      {formatDateTime(activeRequest.releaseRecord.releasedAt)}
+                      Claimed by{' '}
+                      <span className="font-medium text-white">
+                        {activeRequest.releaseRecord.claimedBy}
+                      </span>{' '}
+                      on {formatDateTime(activeRequest.releaseRecord.releasedAt)}
                     </p>
                   </div>
                 )
               )}
 
               {/* Desk Notes */}
-              <form onSubmit={handleSaveNotes} className="pt-4 border-t border-[#233554] space-y-2">
+              <form onSubmit={handleSaveNotes} className="pt-4 border-t border-[#1C345E] space-y-2">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="case-notes" className="text-xs font-semibold text-white">
+                  <label htmlFor="case-notes" className="font-mono text-[11px] uppercase tracking-wider font-semibold text-white">
                     Case Notes
                   </label>
                   {notesSavedBanner && (
-                    <span className="text-[11px] font-medium text-[#FACC15]">Saved</span>
+                    <span className="font-mono text-[11px] font-medium text-[#FACC15]">SAVED</span>
                   )}
                 </div>
                 <div className="flex gap-2">
@@ -599,27 +688,28 @@ export function TrackStatusView({
                     value={editingNotes}
                     onChange={(e) => setEditingNotes(e.target.value)}
                     placeholder="Internal handling notes..."
-                    className="flex-1 px-2.5 py-1.5 text-xs text-white bg-[#0A192F] border border-[#233554] rounded placeholder:text-slate-400 focus:outline-none focus:border-[#FACC15]"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs text-white bg-[#050E1D] border border-[#1C345E] rounded-[2px] placeholder:text-slate-400 focus:outline-none focus:border-[#FACC15]"
                   />
-                  <button
+                  <motion.button
                     type="submit"
-                    className="px-3 py-1.5 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded whitespace-nowrap"
+                    whileTap={{ scale: 0.96 }}
+                    className="px-3 py-1.5 text-xs font-medium text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px] whitespace-nowrap shrink-0"
                   >
                     Save Note
-                  </button>
+                  </motion.button>
                 </div>
               </form>
 
-              {/* Chronological Audit History */}
-              <div className="pt-4 border-t border-[#233554]">
-                <h3 className="text-xs font-semibold text-white mb-3">
-                  Status Audit History
+              {/* Chronological Audit Ledger */}
+              <div className="pt-4 border-t border-[#1C345E]">
+                <h3 className="font-mono text-[11px] uppercase tracking-wider font-semibold text-white mb-3">
+                  Status Audit Ledger
                 </h3>
                 <ol className="space-y-3">
                   {[...activeRequest.statusHistory].reverse().map((entry, idx) => (
                     <li
                       key={`${entry.timestamp}-${idx}`}
-                      className="text-xs pb-3 border-b border-[#233554]/60 last:border-b-0 last:pb-0"
+                      className="text-xs pb-3 border-b border-[#1C345E]/70 last:border-b-0 last:pb-0"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <StatusLabel status={entry.status} compact />
@@ -627,8 +717,8 @@ export function TrackStatusView({
                           {formatDateTime(entry.timestamp)}
                         </span>
                       </div>
-                      <p className="text-slate-200 mt-1">{entry.remarks}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-slate-200 mt-1.5">{entry.remarks}</p>
+                      <p className="font-mono text-[11px] text-slate-400 mt-0.5">
                         Officer: {entry.officerName}
                       </p>
                     </li>
@@ -638,37 +728,40 @@ export function TrackStatusView({
 
               {/* Admin-Only Case Removal */}
               {activeStaff.isAdmin() && (
-                <div className="pt-4 border-t border-[#233554]">
+                <div className="pt-4 border-t border-[#1C345E]">
                   {!confirmDelete ? (
-                    <button
+                    <motion.button
                       type="button"
+                      whileTap={{ scale: 0.98 }}
                       onClick={() => setConfirmDelete(true)}
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-red-300 hover:text-red-200 transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Delete Case Record (Admin)</span>
-                    </button>
+                    </motion.button>
                   ) : (
-                    <div className="p-3 bg-red-950/50 border border-red-700/60 rounded flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-3 bg-red-950/50 border border-red-700/60 rounded-[2px] flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-red-200">
                         Permanently remove {activeRequest.referenceNumber}?
                       </span>
                       <div className="flex items-center gap-2">
-                        <button
+                        <motion.button
                           type="button"
+                          whileTap={{ scale: 0.96 }}
                           disabled={updating}
                           onClick={handleDeleteActiveRequest}
-                          className="px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded"
+                          className="px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-[2px]"
                         >
                           Confirm Delete
-                        </button>
-                        <button
+                        </motion.button>
+                        <motion.button
                           type="button"
+                          whileTap={{ scale: 0.96 }}
                           onClick={() => setConfirmDelete(false)}
-                          className="px-3 py-1 text-xs font-medium text-slate-200 bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded"
+                          className="px-3 py-1 text-xs font-medium text-slate-200 bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px]"
                         >
                           Cancel
-                        </button>
+                        </motion.button>
                       </div>
                     </div>
                   )}
@@ -679,106 +772,121 @@ export function TrackStatusView({
         </aside>
       </div>
 
-      {/* Printable Release Slip Modal */}
-      {showSlipModal && activeRequest && activeRequest.releaseRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040C18]/75 print:static print:bg-white print:p-0">
-          <div className="bg-white text-slate-900 border border-slate-200 rounded-md w-full max-w-lg p-6 print:border-0 print:max-w-none">
-            <div className="flex items-start justify-between pb-4 border-b border-slate-300">
-              <div>
-                <p className="text-xs font-semibold text-slate-500">
-                  OFFICE OF PUBLIC SERVICES & CIVIL RECORDS
-                </p>
-                <h2 className="font-display text-lg font-bold text-slate-900 mt-0.5">
-                  Official Release Acknowledgement Slip
-                </h2>
+      {/* Animated Printable Release Slip Modal */}
+      <AnimatePresence>
+        {showSlipModal && activeRequest && activeRequest.releaseRecord && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#02060D]/80 backdrop-blur-[2px] print:static print:bg-white print:p-0"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.18 }}
+              className="bg-white text-slate-900 border border-slate-300 border-t-4 border-t-[#050E1D] rounded-[2px] w-full max-w-lg max-h-[90dvh] overflow-y-auto p-5 sm:p-6 print:border-0 print:max-w-none print:max-h-none"
+            >
+              <div className="flex items-start justify-between pb-4 border-b border-slate-300">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-slate-500">
+                    OFFICE OF PUBLIC SERVICES &amp; CIVIL RECORDS
+                  </p>
+                  <h2 className="font-serif text-xl font-bold text-slate-900 mt-0.5">
+                    Official Release Acknowledgement Slip
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSlipModal(false)}
+                  aria-label="Close release slip"
+                  className="no-print p-1.5 text-slate-500 hover:bg-slate-100 rounded-[2px]"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowSlipModal(false)}
-                aria-label="Close release slip"
-                className="no-print p-1.5 text-slate-500 hover:bg-slate-100 rounded"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
 
-            <dl className="mt-4 space-y-2.5 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Release Control No.</dt>
-                <dd className="font-mono font-semibold text-slate-900 tabular-nums">
-                  {activeRequest.releaseRecord.releaseNumber}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Application Reference</dt>
-                <dd className="font-mono text-slate-900 tabular-nums">
-                  {activeRequest.referenceNumber}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Document / Service</dt>
-                <dd className="font-medium text-slate-900 text-right">
-                  {activeRequest.serviceName}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Applicant</dt>
-                <dd className="text-slate-900 text-right">
-                  {activeCitizen ? activeCitizen.getFullName() : 'Registered Applicant'}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Official Receipt (OR) No.</dt>
-                <dd className="font-mono text-slate-900 tabular-nums">
-                  {activeRequest.releaseRecord.orNumber}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Fee Assessed</dt>
-                <dd className="font-mono text-slate-900 tabular-nums">
-                  {formatCurrency(activeRequest.feeAmount)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4 pt-2 border-t border-slate-200">
-                <dt className="text-slate-500">Claimed By</dt>
-                <dd className="font-semibold text-slate-900 text-right">
-                  {activeRequest.releaseRecord.claimedBy}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Releasing Officer</dt>
-                <dd className="text-slate-900 text-right">
-                  {activeRequest.releaseRecord.releasedByName}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Date & Time Released</dt>
-                <dd className="font-mono text-slate-900 tabular-nums text-right">
-                  {formatDateTime(activeRequest.releaseRecord.releasedAt)}
-                </dd>
-              </div>
-            </dl>
+              <dl className="mt-4 space-y-2.5 text-sm">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Release Control No.</dt>
+                  <dd className="font-mono font-semibold text-slate-900 tabular-nums">
+                    {activeRequest.releaseRecord.releaseNumber}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Application Reference</dt>
+                  <dd className="font-mono text-slate-900 tabular-nums">
+                    {activeRequest.referenceNumber}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Document / Service</dt>
+                  <dd className="font-medium text-slate-900 text-right">
+                    {activeRequest.serviceName}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Applicant</dt>
+                  <dd className="text-slate-900 text-right">
+                    {activeCitizen ? activeCitizen.getFullName() : 'Registered Applicant'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Official Receipt (OR) No.</dt>
+                  <dd className="font-mono text-slate-900 tabular-nums">
+                    {activeRequest.releaseRecord.orNumber}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Fee Assessed</dt>
+                  <dd className="font-mono text-slate-900 tabular-nums">
+                    {formatCurrency(activeRequest.feeAmount)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 pt-2 border-t border-slate-200">
+                  <dt className="text-slate-500">Claimed By</dt>
+                  <dd className="font-semibold text-slate-900 text-right">
+                    {activeRequest.releaseRecord.claimedBy}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Releasing Officer</dt>
+                  <dd className="text-slate-900 text-right">
+                    {activeRequest.releaseRecord.releasedByName}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Date &amp; Time Released</dt>
+                  <dd className="font-mono text-slate-900 tabular-nums text-right">
+                    {formatDateTime(activeRequest.releaseRecord.releasedAt)}
+                  </dd>
+                </div>
+              </dl>
 
-            <div className="no-print mt-6 pt-4 border-t border-slate-200 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowSlipModal(false)}
-                className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md"
-              >
-                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Print Slip</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="no-print mt-6 pt-4 border-t border-slate-200 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSlipModal(false)}
+                  className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-[2px]"
+                >
+                  Close
+                </button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px]"
+                >
+                  <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Print Slip</span>
+                </motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

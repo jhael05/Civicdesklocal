@@ -24,21 +24,21 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#0A192F] text-white flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#112240] border border-[#233554] rounded-md p-6 space-y-4">
-            <h1 className="font-display text-lg font-bold text-[#FACC15]">
+        <div className="min-h-dvh bg-[#050E1D] text-white flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] p-6 space-y-4">
+            <h1 className="font-serif text-xl font-semibold text-[#FACC15]">
               System Notice
             </h1>
             <p className="text-sm text-slate-200 leading-relaxed">
               The portal encountered a permission or data synchronization error. Please reload or sign in again with an authorized Google account.
             </p>
-            <p className="text-xs font-mono text-slate-400 break-words bg-[#0A192F] p-3 rounded border border-[#233554]">
+            <p className="text-xs font-mono text-slate-400 break-words bg-[#050E1D] p-3 rounded-[2px] border border-[#1C345E]">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => this.setState({ hasError: false, message: '' })}
-              className="px-4 py-2 text-xs font-semibold bg-[#FACC15] text-[#0A192F] hover:bg-[#EAB308] rounded-md transition-colors"
+              className="px-4 py-2 text-xs font-semibold bg-[#FACC15] text-[#050E1D] hover:bg-[#EAB308] rounded-[2px] transition-colors"
             >
               Recover View
             </button>
