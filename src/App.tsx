@@ -8,6 +8,7 @@ import { HomeView } from './views/HomeView';
 import { NewRequestView } from './views/NewRequestView';
 import { OverviewView } from './views/OverviewView';
 import { RecordsAndReleasesView } from './views/RecordsAndReleasesView';
+import { TariffView } from './views/TariffView';
 import { TrackStatusView } from './views/TrackStatusView';
 
 export default function App() {
@@ -75,7 +76,10 @@ export default function App() {
 
   // If user signs out or loses staff role while on a protected view, return to Home
   const effectiveView: AppView =
-    activeView === 'home' || activeView === 'about' || snapshot.isApprovedStaff
+    activeView === 'home' ||
+    activeView === 'tariff' ||
+    activeView === 'about' ||
+    snapshot.isApprovedStaff
       ? activeView
       : 'home';
 
@@ -255,8 +259,11 @@ export default function App() {
               onGoogleSignIn={handleGoogleSignIn}
               onNavigate={setActiveView}
               onOpenAdminControl={handleOpenAdminControl}
-              onRequestService={handleRequestService}
             />
+          )}
+
+          {effectiveView === 'tariff' && (
+            <TariffView key="tariff" onRequestService={handleRequestService} />
           )}
 
           {effectiveView === 'overview' && snapshot.isApprovedStaff && (

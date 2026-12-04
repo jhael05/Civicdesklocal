@@ -12,12 +12,14 @@ import {
   Menu,
   Plus,
   RotateCcw,
+  ScrollText,
   X,
 } from 'lucide-react';
 import { AgencyStaff } from '../models/AgencyStaff';
 
 export type AppView =
   | 'home'
+  | 'tariff'
   | 'overview'
   | 'new-request'
   | 'track-status'
@@ -90,19 +92,20 @@ export function AppShell({
     badge?: number;
   }[] = [
     { id: 'home', code: '01', label: 'Home', shortLabel: 'Home', icon: Home },
-    { id: 'overview', code: '02', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, requiresStaff: true },
-    { id: 'new-request', code: '03', label: 'New Request', shortLabel: 'New', icon: FilePlus2, requiresStaff: true },
-    { id: 'track-status', code: '04', label: 'Track Status', shortLabel: 'Track', icon: ClipboardList, requiresStaff: true },
+    { id: 'tariff', code: '02', label: 'Public Service Tariff', shortLabel: 'Tariff', icon: ScrollText },
+    { id: 'overview', code: '03', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, requiresStaff: true },
+    { id: 'new-request', code: '04', label: 'New Request', shortLabel: 'New', icon: FilePlus2, requiresStaff: true },
+    { id: 'track-status', code: '05', label: 'Track Status', shortLabel: 'Track', icon: ClipboardList, requiresStaff: true },
     {
       id: 'records',
-      code: '05',
+      code: '06',
       label: isAdmin ? 'Records & Admin' : 'Records & Releases',
       shortLabel: isAdmin ? 'Admin' : 'Records',
       icon: FolderArchive,
       requiresStaff: true,
       badge: isAdmin && pendingUsersCount > 0 ? pendingUsersCount : undefined,
     },
-    { id: 'about', code: '06', label: 'About Us', shortLabel: 'About', icon: Info },
+    { id: 'about', code: '07', label: 'About Us', shortLabel: 'About', icon: Info },
   ];
 
   const visibleNavItems = navItems
@@ -157,7 +160,7 @@ export function AppShell({
           {/* Center: Desktop Horizontal Institutional Navigation Rail */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden lg:flex items-stretch h-full gap-1"
+            className="hidden xl:flex items-stretch h-full gap-0.5 2xl:gap-1"
           >
             {visibleNavItems.map((item) => {
               const isActive = activeView === item.id;
@@ -166,7 +169,7 @@ export function AppShell({
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectNav(item.id)}
-                  className={`relative px-3.5 h-full inline-flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`relative px-2.5 2xl:px-3.5 h-full inline-flex items-center gap-1.5 2xl:gap-2 text-xs font-medium transition-colors whitespace-nowrap ${
                     isActive
                       ? 'text-[#FACC15] font-semibold'
                       : 'text-slate-300 hover:text-white'
@@ -448,7 +451,7 @@ export function AppShell({
       </AnimatePresence>
 
       {/* Main Content Canvas */}
-      <main className="flex-1 min-w-0 px-3.5 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8 pb-24 lg:pb-12">
+      <main className="flex-1 min-w-0 px-3.5 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8 pb-24 xl:pb-12">
         <div className="max-w-[1440px] mx-auto space-y-5">
           {authError && activeView !== 'home' && (
             <div
@@ -475,7 +478,7 @@ export function AppShell({
       {/* Mobile & Tablet Bottom Architectural Dock */}
       <nav
         aria-label="Mobile Quick Navigation"
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#071326]/95 backdrop-blur-md border-t border-[#1C345E] pb-[env(safe-area-inset-bottom)]"
+        className="no-print xl:hidden fixed bottom-0 inset-x-0 z-30 bg-[#071326]/95 backdrop-blur-md border-t border-[#1C345E] pb-[env(safe-area-inset-bottom)]"
       >
         <div
           className="grid items-stretch h-16 max-w-2xl mx-auto"
@@ -491,7 +494,7 @@ export function AppShell({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectNav(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 px-1 transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-1 px-0.5 sm:px-1 transition-colors ${
                   isActive ? 'text-[#FACC15]' : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -499,7 +502,7 @@ export function AppShell({
                   <motion.span
                     layoutId="mobile-dock-rule"
                     transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                    className="absolute top-0 inset-x-2 h-[2px] bg-[#FACC15]"
+                    className="absolute top-0 inset-x-1.5 sm:inset-x-2 h-[2px] bg-[#FACC15]"
                     aria-hidden="true"
                   />
                 )}
@@ -511,7 +514,7 @@ export function AppShell({
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] sm:text-[11px] font-medium truncate max-w-full">
+                <span className="text-[9px] sm:text-[11px] font-medium truncate max-w-full">
                   {item.shortLabel}
                 </span>
               </button>
