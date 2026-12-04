@@ -12,8 +12,9 @@ export function AboutUsView() {
       {/* Editorial Charter Header */}
       <section className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px]">
         <div className="p-5 sm:p-8 lg:p-10 border-b border-[#1C345E]">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
-            § Institutional Charter &amp; Mandate
+          <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+            <Building2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Institutional Charter &amp; Mandate</span>
           </p>
           <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-white mt-2 tracking-tight">
             Office of Public Services &amp; Civil Records

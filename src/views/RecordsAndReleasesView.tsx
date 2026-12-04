@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Pencil, Printer, Search, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
+import { FolderArchive, Pencil, Printer, Search, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
 import { formatCurrency, formatDateTime, formatShortDate } from '../components/Formatters';
 import { StatusLabel } from '../components/StatusLabel';
 import { AgencyStaff } from '../models/AgencyStaff';
@@ -349,8 +349,9 @@ export function RecordsAndReleasesView({
       {/* Editorial Header & Institutional Tab Rail */}
       <header className="no-print pb-4 border-b border-[#1C345E] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
-            § Civil Registry &amp; Authority Control
+          <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+            <FolderArchive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Civil Registry &amp; Authority Control</span>
           </p>
           <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-white tracking-tight mt-1">
             {isAdmin ? 'Records, Releases & Admin Control' : 'Records & Official Releases'}

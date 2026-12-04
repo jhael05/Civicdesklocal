@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import {
   ArrowRight,
   Clock,
+  Landmark,
   ScrollText,
   ShieldCheck,
 } from 'lucide-react';
@@ -66,8 +67,9 @@ export function HomeView({
           <div className="lg:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#1C345E]">
-                <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#FACC15]">
-                  Bureau Circular No. 2026-01
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.14em] uppercase text-[#FACC15]">
+                  <Landmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Bureau Circular No. 2026-01</span>
                 </span>
                 <span className="font-mono text-[11px] text-slate-400">
                   OFFICIAL RECORDS &amp; LICENSING

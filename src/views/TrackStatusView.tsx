@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Check, Printer, Search, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, ClipboardList, Printer, Search, Trash2, X } from 'lucide-react';
 import { formatCurrency, formatDateTime, formatShortDate } from '../components/Formatters';
 import { StatusLabel } from '../components/StatusLabel';
 import { AgencyStaff } from '../models/AgencyStaff';
@@ -198,8 +198,9 @@ export function TrackStatusView({
     >
       {/* Editorial Header */}
       <header className="no-print pb-4 border-b border-[#1C345E]">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
-          § Docket Control
+        <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+          <ClipboardList className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Docket Control</span>
         </p>
         <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-white tracking-tight mt-1">
           Application &amp; Case Tracking

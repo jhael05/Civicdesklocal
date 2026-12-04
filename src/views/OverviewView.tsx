@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ArrowRight, ClipboardList, FilePlus2, FolderArchive } from 'lucide-react';
+import { ArrowRight, ClipboardList, FilePlus2, FolderArchive, LayoutDashboard } from 'lucide-react';
 import { AppView } from '../components/AppShell';
 import { formatCurrency, formatShortDate } from '../components/Formatters';
 import { StatusLabel } from '../components/StatusLabel';
@@ -73,8 +73,9 @@ export function OverviewView({
       {/* Editorial Bureau Header */}
       <header className="pb-4 border-b border-[#1C345E] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
-            § Operations Ledger
+          <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+            <LayoutDashboard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Operations Ledger</span>
           </p>
           <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-white tracking-tight mt-1">
             Agency Operations Summary

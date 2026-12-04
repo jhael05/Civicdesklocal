@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, CheckCircle2, Search, UserPlus } from 'lucide-react';
+import { Check, CheckCircle2, FilePlus2, Search, UserPlus } from 'lucide-react';
 import { formatCurrency } from '../components/Formatters';
 import { Citizen } from '../models/Citizen';
 import { ServiceRequest } from '../models/ServiceRequest';
@@ -297,8 +297,9 @@ export function NewRequestView({
     >
       {/* Editorial Header */}
       <header className="pb-4 border-b border-[#1C345E]">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
-          § Application Intake
+        <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+          <FilePlus2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Application Intake</span>
         </p>
         <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-white tracking-tight mt-1">
           New Citizen Service Request

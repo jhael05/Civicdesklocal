@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, FileCheck2 } from 'lucide-react';
+import { ArrowRight, FileCheck2, ScrollText } from 'lucide-react';
 import { formatCurrency } from '../components/Formatters';
 import { SERVICE_CATALOG, ServiceCategory } from '../models/types';
 
@@ -25,8 +25,9 @@ export function TariffView({ onRequestService }: TariffViewProps) {
     >
       {/* Editorial Tariff Header */}
       <section className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px] p-5 sm:p-8 lg:p-10">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
-          § Public Service Tariff
+        <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
+          <ScrollText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Public Service Tariff</span>
         </p>
         <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-white mt-2 tracking-tight">
           Citizen&apos;s Charter &amp; Fee Schedule
