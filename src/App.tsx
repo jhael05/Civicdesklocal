@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { AppShell, AppView } from './components/AppShell';
 import { RequestManager } from './models/RequestManager';
-import { RequestStatus, StaffRole } from './models/types';
+import { RequestStatus, SERVICE_CATALOG, StaffRole } from './models/types';
 import { AboutUsView } from './views/AboutUsView';
 import { HomeView } from './views/HomeView';
 import { NewRequestView } from './views/NewRequestView';
@@ -21,6 +21,10 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>('home');
   const [recordsTab, setRecordsTab] = useState<'directory' | 'releases' | 'admin'>('directory');
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [preselectedServiceCode, setPreselectedServiceCode] = useState<string>(
+    SERVICE_CATALOG[0].code
+  );
+  const [pendingServiceRedirect, setPendingServiceRedirect] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [fatalError, setFatalError] = useState<Error | null>(null);
@@ -28,7 +32,20 @@ export default function App() {
   useEffect(() => {
     const unsub = manager.subscribe(
       () => setVersion((v) => v + 1),
-      (err) => setFatalError(err)
+      (err) => {
+        const msg = err.message || '';
+        if (
+          msg.includes('client is offline') ||
+          msg.includes('unavailable') ||
+          msg.includes('did not return an email')
+        ) {
+          setAuthError(
+            'Unable to sync your staff profile with Firebase right now. Please check your internet connection and try signing in again.'
+          );
+          return;
+        }
+        setFatalError(err);
+      }
     );
     return unsub;
   }, [manager]);
@@ -62,20 +79,46 @@ export default function App() {
       ? activeView
       : 'home';
 
+  const formatAuthError = (err: unknown): string => {
+    const msg = err instanceof Error ? err.message : String(err);
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    if (msg.includes('popup-closed-by-user')) {
+      return 'Google sign-in window was closed before completing authentication.';
+    }
+    if (msg.includes('cancelled-popup-request')) {
+      return 'Sign-in pop-up was interrupted. Close any extra login tabs and tap Sign in with Google again.';
+    }
+    if (msg.includes('popup-blocked')) {
+      return 'Browser blocked the Google sign-in pop-up. Please allow pop-ups for this site, or open this link directly in Chrome or Safari.';
+    }
+    if (msg.includes('unauthorized-domain')) {
+      return `Domain "${host}" is not authorized in Firebase Authentication. Open the official App URL or add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
+    if (
+      msg.includes('operation-not-supported-in-this-environment') ||
+      msg.includes('web-storage-unsupported')
+    ) {
+      return 'This browser or in-app viewer (e.g. Messenger/Facebook) restricts Google sign-in storage. Tap the browser menu and select "Open in Chrome" or "Open in Safari".';
+    }
+    if (msg.includes('internal-error')) {
+      return 'Google sign-in could not connect from this browser context. If you opened this link inside Messenger/an in-app browser or strict privacy mode, open it directly in Chrome or Safari and allow pop-ups.';
+    }
+    if (msg.includes('network-request-failed')) {
+      return 'Network error while reaching Firebase Authentication. Please check your internet connection and try again.';
+    }
+    if (msg.includes('user-disabled')) {
+      return 'This Google account has been disabled in Firebase Authentication.';
+    }
+    return msg;
+  };
+
   const handleGoogleSignIn = async () => {
     setAuthError(null);
     setSigningIn(true);
     try {
       await manager.signInWithGoogle();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
-      if (msg.includes('popup-closed-by-user')) {
-        setAuthError('Google sign-in window was closed before completing authentication.');
-      } else if (msg.includes('popup-blocked')) {
-        setAuthError('Pop-up was blocked by the browser. Please allow pop-ups for this site and try again.');
-      } else {
-        setAuthError(msg);
-      }
+      setAuthError(formatAuthError(err));
     } finally {
       setSigningIn(false);
     }
@@ -154,6 +197,29 @@ export default function App() {
     setActiveView('records');
   };
 
+  useEffect(() => {
+    if (pendingServiceRedirect && snapshot.isApprovedStaff) {
+      setPendingServiceRedirect(false);
+      setActiveView('new-request');
+    }
+  }, [pendingServiceRedirect, snapshot.isApprovedStaff]);
+
+  const handleRequestService = async (serviceCode: string) => {
+    setPreselectedServiceCode(serviceCode);
+    if (snapshot.isApprovedStaff) {
+      setActiveView('new-request');
+      return;
+    }
+    if (!snapshot.activeStaff) {
+      setPendingServiceRedirect(true);
+      await handleGoogleSignIn();
+      return;
+    }
+    setAuthError(
+      'Your Google account is currently pending Administrator approval. An Admin must activate your role before you can submit service requests.'
+    );
+  };
+
   if (!snapshot.authReady) {
     return (
       <div className="min-h-dvh bg-[#050E1D] text-white flex items-center justify-center p-6">
@@ -175,6 +241,8 @@ export default function App() {
         onSignOut={handleSignOut}
         onResetData={handleResetData}
         signingIn={signingIn}
+        authError={authError}
+        onDismissAuthError={() => setAuthError(null)}
       >
         <AnimatePresence mode="wait">
           {effectiveView === 'home' && (
@@ -187,6 +255,7 @@ export default function App() {
               onGoogleSignIn={handleGoogleSignIn}
               onNavigate={setActiveView}
               onOpenAdminControl={handleOpenAdminControl}
+              onRequestService={handleRequestService}
             />
           )}
 
@@ -205,6 +274,7 @@ export default function App() {
             <NewRequestView
               key="new-request"
               citizens={snapshot.citizens}
+              initialServiceCode={preselectedServiceCode}
               onCreateCitizen={handleCreateCitizen}
               onSubmitRequest={handleSubmitRequest}
               onTrackCreated={handleInspectRequest}

@@ -35,13 +35,22 @@ export class ErrorBoundary extends React.Component<
             <p className="text-xs font-mono text-slate-400 break-words bg-[#050E1D] p-3 rounded-[2px] border border-[#1C345E]">
               {this.state.message}
             </p>
-            <button
-              type="button"
-              onClick={() => this.setState({ hasError: false, message: '' })}
-              className="px-4 py-2 text-xs font-semibold bg-[#FACC15] text-[#050E1D] hover:bg-[#EAB308] rounded-[2px] transition-colors"
-            >
-              Recover View
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 text-xs font-semibold bg-[#FACC15] text-[#050E1D] hover:bg-[#EAB308] rounded-[2px] transition-colors"
+              >
+                Reload Portal
+              </button>
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, message: '' })}
+                className="px-4 py-2 text-xs font-medium text-slate-200 bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px] transition-colors"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         </div>
       );

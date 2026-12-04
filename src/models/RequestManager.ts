@@ -285,12 +285,15 @@ export class RequestManager {
   }
 
   private async ensureUserDocument(fbUser: User): Promise<void> {
+    if (!fbUser.email) {
+      throw new Error('Your Google account did not return an email address. Please try another Google account.');
+    }
     const userPath = `users/${fbUser.uid}`;
     const ref = doc(db, 'users', fbUser.uid);
     try {
       const existing = await getDoc(ref);
       const now = new Date().toISOString();
-      const email = (fbUser.email || '').toLowerCase();
+      const email = fbUser.email.toLowerCase();
       const isBootstrap = email === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
 
       if (!existing.exists()) {

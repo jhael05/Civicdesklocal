@@ -1,28 +1,5 @@
 import { motion } from 'motion/react';
-import { Building2, Clock, Code2, Mail, MapPin, Phone, Shield } from 'lucide-react';
-
-const ARCHITECTURE_MODELS = [
-  {
-    plate: 'CLASS 01',
-    name: 'Citizen',
-    desc: 'Encapsulates applicant identity, valid ID reference, district residency, contact mutation rules, and directory search matching.',
-  },
-  {
-    plate: 'CLASS 02',
-    name: 'ServiceRequest',
-    desc: 'Enforces stage transition state machine, requirement checklists, official release slips, and immutable chronological audit logs.',
-  },
-  {
-    plate: 'CLASS 03',
-    name: 'AgencyStaff',
-    desc: 'Models Google-authenticated personnel accounts and encapsulates role-gated permissions (Administrator, Officer, Clerk).',
-  },
-  {
-    plate: 'CLASS 04',
-    name: 'RequestManager',
-    desc: 'Orchestrates real-time Firestore listeners, summary aggregation, sequence numbering, and Admin access controls.',
-  },
-];
+import { Building2, Clock, Mail, MapPin, Phone, Shield } from 'lucide-react';
 
 export function AboutUsView() {
   return (
@@ -36,7 +13,7 @@ export function AboutUsView() {
       <section className="bg-[#071326] border border-[#1C345E] border-t-2 border-t-[#FACC15] rounded-[2px]">
         <div className="p-5 sm:p-8 lg:p-10 border-b border-[#1C345E]">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FACC15]">
-            § Institutional Charter &amp; System Blueprint
+            § Institutional Charter &amp; Mandate
           </p>
           <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-white mt-2 tracking-tight">
             Office of Public Services &amp; Civil Records
@@ -71,41 +48,6 @@ export function AboutUsView() {
               Every record update and status transition is authenticated through verified Google accounts and logged with the handling officer&apos;s identity, timestamp, and remarks to ensure complete auditability.
             </p>
           </div>
-        </div>
-      </section>
-
-      {/* OOP Architecture Blueprint Plates */}
-      <section className="bg-[#071326] border border-[#1C345E] rounded-[2px] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#1C345E] flex flex-wrap items-center justify-between gap-2 bg-[#050E1D]/60">
-          <div className="flex items-center gap-2 text-[#FACC15]">
-            <Code2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <h2 className="font-serif text-lg sm:text-xl font-semibold text-white">
-              Object-Oriented Architecture (BT302)
-            </h2>
-          </div>
-          <span className="font-mono text-[11px] text-slate-400 uppercase">
-            Domain Model Specification
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 divide-[#1C345E]">
-          {ARCHITECTURE_MODELS.map((item, idx) => (
-            <motion.div
-              key={item.name}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18, delay: idx * 0.04 }}
-              className="p-5 sm:odd:border-r lg:border-r lg:last:border-r-0 sm:[&:nth-child(-n+2)]:border-b lg:[&:nth-child(-n+2)]:border-b-0 border-[#1C345E] hover:bg-[#09172E] transition-colors space-y-2"
-            >
-              <p className="font-mono text-[10px] tracking-widest text-slate-400">
-                {item.plate}
-              </p>
-              <p className="font-mono text-sm font-semibold text-[#FACC15]">
-                {item.name}
-              </p>
-              <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
-            </motion.div>
-          ))}
         </div>
       </section>
 

@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle2, Search, UserPlus } from 'lucide-react';
+import { Check, CheckCircle2, Search, UserPlus } from 'lucide-react';
 import { formatCurrency } from '../components/Formatters';
 import { Citizen } from '../models/Citizen';
 import { ServiceRequest } from '../models/ServiceRequest';
@@ -8,6 +8,7 @@ import { SERVICE_CATALOG } from '../models/types';
 
 interface NewRequestViewProps {
   citizens: Citizen[];
+  initialServiceCode?: string;
   onCreateCitizen: (input: {
     firstName: string;
     middleName: string;
@@ -53,6 +54,7 @@ const INPUT_CLASS =
 
 export function NewRequestView({
   citizens,
+  initialServiceCode,
   onCreateCitizen,
   onSubmitRequest,
   onTrackCreated,
@@ -74,10 +76,22 @@ export function NewRequestView({
   const [idNumber, setIdNumber] = useState('');
 
   // Service request details
-  const [serviceCode, setServiceCode] = useState(SERVICE_CATALOG[0].code);
+  const initialSvc =
+    SERVICE_CATALOG.find((s) => s.code === initialServiceCode) || SERVICE_CATALOG[0];
+  const [serviceCode, setServiceCode] = useState(initialSvc.code);
   const [purpose, setPurpose] = useState('');
   const [notes, setNotes] = useState('');
-  const [checkedReqs, setCheckedReqs] = useState<string[]>(SERVICE_CATALOG[0].requirements);
+  const [checkedReqs, setCheckedReqs] = useState<string[]>(initialSvc.requirements);
+
+  useEffect(() => {
+    if (!initialServiceCode) return;
+    const svc = SERVICE_CATALOG.find((s) => s.code === initialServiceCode);
+    if (svc) {
+      setServiceCode(svc.code);
+      setCheckedReqs([...svc.requirements]);
+      setSubmittedRequest(null);
+    }
+  }, [initialServiceCode]);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -599,21 +613,55 @@ export function NewRequestView({
             </div>
 
             <div>
-              <label htmlFor="service-select" className="block font-mono text-[11px] uppercase tracking-wider text-slate-300 mb-1.5">
-                Document / Service Type *
-              </label>
-              <select
-                id="service-select"
-                value={serviceCode}
-                onChange={(e) => handleServiceChange(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                {SERVICE_CATALOG.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    [{item.category}] {item.name} — {formatCurrency(item.fee)}
-                  </option>
-                ))}
-              </select>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-slate-300 mb-2.5">
+                Select Document / Service Type *
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {SERVICE_CATALOG.map((item) => {
+                  const isSelected = serviceCode === item.code;
+                  return (
+                    <motion.button
+                      key={item.code}
+                      type="button"
+                      whileTap={{ scale: 0.99 }}
+                      onClick={() => handleServiceChange(item.code)}
+                      className={`text-left p-3.5 border rounded-[2px] transition-colors flex flex-col justify-between gap-2 ${
+                        isSelected
+                          ? 'bg-[#0F2242] border-[#FACC15]'
+                          : 'bg-[#050E1D] border-[#1C345E] hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-mono text-[10px] uppercase tracking-wider text-[#FACC15]">
+                            {item.code} · {item.category}
+                          </p>
+                          <p className="text-xs sm:text-sm font-semibold text-white mt-0.5 leading-snug">
+                            {item.name}
+                          </p>
+                        </div>
+                        <span
+                          className={`w-4 h-4 rounded-[2px] border flex items-center justify-center shrink-0 mt-0.5 ${
+                            isSelected
+                              ? 'bg-[#FACC15] border-[#FACC15] text-[#050E1D]'
+                              : 'border-[#1C345E]'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3" aria-hidden="true" />}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-mono pt-1.5 border-t border-[#1C345E]/70">
+                        <span className="text-slate-400">
+                          {item.processingDays} {item.processingDays === 1 ? 'day' : 'days'}
+                        </span>
+                        <span className="text-white font-semibold tabular-nums">
+                          {formatCurrency(item.fee)}
+                        </span>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
             </div>
 
             <div>

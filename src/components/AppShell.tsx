@@ -33,6 +33,8 @@ interface AppShellProps {
   onSignOut: () => Promise<void>;
   onResetData: () => Promise<void>;
   signingIn: boolean;
+  authError?: string | null;
+  onDismissAuthError?: () => void;
   children: React.ReactNode;
 }
 
@@ -68,6 +70,8 @@ export function AppShell({
   onSignOut,
   onResetData,
   signingIn,
+  authError,
+  onDismissAuthError,
   children,
 }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -101,7 +105,12 @@ export function AppShell({
     { id: 'about', code: '06', label: 'About Us', shortLabel: 'About', icon: Info },
   ];
 
-  const visibleNavItems = navItems.filter((item) => !item.requiresStaff || isApprovedStaff);
+  const visibleNavItems = navItems
+    .filter((item) => !item.requiresStaff || isApprovedStaff)
+    .map((item, idx) => ({
+      ...item,
+      code: String(idx + 1).padStart(2, '0'),
+    }));
 
   const handleSelectNav = (view: AppView) => {
     onNavigate(view);
@@ -440,7 +449,27 @@ export function AppShell({
 
       {/* Main Content Canvas */}
       <main className="flex-1 min-w-0 px-3.5 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8 pb-24 lg:pb-12">
-        <div className="max-w-[1440px] mx-auto">{children}</div>
+        <div className="max-w-[1440px] mx-auto space-y-5">
+          {authError && activeView !== 'home' && (
+            <div
+              role="alert"
+              className="no-print px-4 py-3 text-xs sm:text-sm text-red-200 bg-red-950/80 border border-red-700/70 rounded-[2px] flex items-start justify-between gap-3"
+            >
+              <span>{authError}</span>
+              {onDismissAuthError && (
+                <button
+                  type="button"
+                  onClick={onDismissAuthError}
+                  aria-label="Dismiss authentication notice"
+                  className="p-0.5 text-red-200 hover:text-white shrink-0"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+          {children}
+        </div>
       </main>
 
       {/* Mobile & Tablet Bottom Architectural Dock */}

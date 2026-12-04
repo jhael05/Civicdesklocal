@@ -19,6 +19,7 @@ interface HomeViewProps {
   onGoogleSignIn: () => Promise<void>;
   onNavigate: (view: AppView) => void;
   onOpenAdminControl: () => void;
+  onRequestService: (serviceCode: string) => void;
 }
 
 const PROCESS_STEPS = [
@@ -52,6 +53,7 @@ export function HomeView({
   onGoogleSignIn,
   onNavigate,
   onOpenAdminControl,
+  onRequestService,
 }: HomeViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<ServiceCategory | 'ALL'>('ALL');
 
@@ -123,7 +125,7 @@ export function HomeView({
                     onClick={() => onNavigate('about')}
                     className="inline-flex items-center justify-center gap-2 px-5 py-3 text-xs sm:text-sm font-medium text-white bg-[#09172E] border border-[#1C345E] hover:border-[#FACC15] rounded-[2px] transition-colors whitespace-nowrap"
                   >
-                    <span>Agency Charter &amp; Architecture</span>
+                    <span>Agency Charter &amp; Mandate</span>
                     <ArrowRight className="w-4 h-4 text-[#FACC15]" aria-hidden="true" />
                   </motion.button>
                 </div>
@@ -296,9 +298,20 @@ export function HomeView({
                     </li>
                   ))}
                 </ul>
-                <p className="font-mono text-[11px] text-slate-400">
-                  Turnaround: {svc.processingDays} {svc.processingDays === 1 ? 'working day' : 'working days'}
-                </p>
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#1C345E]/60">
+                  <p className="font-mono text-[11px] text-slate-400">
+                    Turnaround: {svc.processingDays} {svc.processingDays === 1 ? 'working day' : 'working days'}
+                  </p>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => onRequestService(svc.code)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>Request</span>
+                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                  </motion.button>
+                </div>
               </motion.div>
             ))}
           </AnimatePresence>
@@ -314,6 +327,7 @@ export function HomeView({
                 <th className="py-3 px-5">Documentary Requirements</th>
                 <th className="py-3 px-5 whitespace-nowrap">Turnaround</th>
                 <th className="py-3 px-5 text-right whitespace-nowrap">Assessed Fee</th>
+                <th className="py-3 px-5 text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1C345E] text-sm">
@@ -325,12 +339,13 @@ export function HomeView({
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="hover:bg-[#09172E] transition-colors align-top"
+                    onClick={() => onRequestService(svc.code)}
+                    className="cursor-pointer hover:bg-[#09172E] transition-colors align-top"
                   >
                     <td className="py-4 px-5 font-mono text-xs font-semibold text-[#FACC15] tabular-nums whitespace-nowrap">
                       {svc.code}
                     </td>
-                    <td className="py-4 px-5 min-w-[220px]">
+                    <td className="py-4 px-5 min-w-[210px]">
                       <p className="font-semibold text-white">{svc.name}</p>
                       <p className="font-mono text-[11px] text-slate-400 mt-0.5 uppercase">
                         {svc.category}
@@ -351,6 +366,21 @@ export function HomeView({
                     </td>
                     <td className="py-4 px-5 font-mono text-sm font-semibold text-white text-right tabular-nums whitespace-nowrap">
                       {formatCurrency(svc.fee)}
+                    </td>
+                    <td className="py-4 px-5 text-right whitespace-nowrap">
+                      <motion.button
+                        type="button"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.96 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRequestService(svc.code);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#050E1D] bg-[#FACC15] hover:bg-[#EAB308] rounded-[2px] transition-colors"
+                      >
+                        <span>Request</span>
+                        <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                      </motion.button>
                     </td>
                   </motion.tr>
                 ))}
