@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Printer, Search, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { Pencil, Printer, Search, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
 import { formatCurrency, formatDateTime, formatShortDate } from '../components/Formatters';
 import { StatusLabel } from '../components/StatusLabel';
 import { AgencyStaff } from '../models/AgencyStaff';
@@ -13,6 +13,8 @@ interface RecordsAndReleasesViewProps {
   releaseLogs: ServiceRequest[];
   staffList: AgencyStaff[];
   activeStaff: AgencyStaff;
+  activeTab: 'directory' | 'releases' | 'admin';
+  onTabChange: (tab: 'directory' | 'releases' | 'admin') => void;
   getCitizen: (id: string) => Citizen | undefined;
   getRequestsByCitizen: (citizenId: string) => ServiceRequest[];
   onRegisterCitizen: (input: {
@@ -27,6 +29,16 @@ interface RecordsAndReleasesViewProps {
     idType: string;
     idNumber: string;
   }) => Promise<Citizen>;
+  onUpdateCitizen: (
+    citizenId: string,
+    updates: {
+      contactNumber: string;
+      email: string;
+      address: string;
+      district: string;
+    }
+  ) => Promise<Citizen>;
+  onDeleteCitizen: (citizenId: string) => Promise<void>;
   onUpdateUserAccess: (
     targetUid: string,
     updates: {
@@ -65,23 +77,39 @@ export function RecordsAndReleasesView({
   releaseLogs,
   staffList,
   activeStaff,
+  activeTab,
+  onTabChange,
   getCitizen,
   getRequestsByCitizen,
   onRegisterCitizen,
+  onUpdateCitizen,
+  onDeleteCitizen,
   onUpdateUserAccess,
   onInspectRequest,
 }: RecordsAndReleasesViewProps) {
   const isAdmin = activeStaff.isAdmin();
-  const [activeTab, setActiveTab] = useState<'directory' | 'releases' | 'admin'>(
-    isAdmin && staffList.some((s) => s.role === StaffRole.Pending) ? 'admin' : 'directory'
-  );
+  const effectiveTab = activeTab === 'admin' && !isAdmin ? 'directory' : activeTab;
+
   const [directoryQuery, setDirectoryQuery] = useState('');
   const [releaseQuery, setReleaseQuery] = useState('');
+  const [adminQuery, setAdminQuery] = useState('');
+  const [adminStatusFilter, setAdminStatusFilter] = useState<'ALL' | 'PENDING' | 'ACTIVE'>('ALL');
   const [selectedCitizenId, setSelectedCitizenId] = useState<string | null>(
     citizens[0]?.id || null
   );
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [slipRequest, setSlipRequest] = useState<ServiceRequest | null>(null);
+
+  // Edit / Delete citizen state
+  const [editingCitizen, setEditingCitizen] = useState<Citizen | null>(null);
+  const [editContact, setEditContact] = useState('');
+  const [editCitizenEmail, setEditCitizenEmail] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editDistrict, setEditDistrict] = useState(DISTRICTS[0]);
+  const [editCitizenError, setEditCitizenError] = useState<string | null>(null);
+  const [savingCitizen, setSavingCitizen] = useState(false);
+  const [confirmDeleteCitizen, setConfirmDeleteCitizen] = useState(false);
+  const [deleteCitizenError, setDeleteCitizenError] = useState<string | null>(null);
 
   // Admin role editor modal state
   const [editingStaff, setEditingStaff] = useState<AgencyStaff | null>(null);
@@ -90,6 +118,7 @@ export function RecordsAndReleasesView({
   const [editEmpCode, setEditEmpCode] = useState('');
   const [editOfficeUnit, setEditOfficeUnit] = useState('');
   const [adminError, setAdminError] = useState<string | null>(null);
+  const [adminActionError, setAdminActionError] = useState<string | null>(null);
   const [savingRole, setSavingRole] = useState(false);
 
   // Citizen registration form fields
@@ -146,6 +175,33 @@ export function RecordsAndReleasesView({
     [staffList]
   );
 
+  const adminStats = useMemo(() => {
+    const activeCount = staffList.filter((s) => s.isActiveStaff()).length;
+    const adminsCount = staffList.filter((s) => s.isAdmin()).length;
+    return {
+      total: staffList.length,
+      activeCount,
+      pendingCount,
+      adminsCount,
+    };
+  }, [staffList, pendingCount]);
+
+  const filteredStaff = useMemo(() => {
+    const q = adminQuery.trim().toLowerCase();
+    return staffList.filter((s) => {
+      if (adminStatusFilter === 'PENDING' && s.role !== StaffRole.Pending) return false;
+      if (adminStatusFilter === 'ACTIVE' && !s.isActiveStaff()) return false;
+      if (!q) return true;
+      return (
+        s.displayName.toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q) ||
+        s.employeeCode.toLowerCase().includes(q) ||
+        s.officeUnit.toLowerCase().includes(q) ||
+        s.getRoleLabel().toLowerCase().includes(q)
+      );
+    });
+  }, [staffList, adminQuery, adminStatusFilter]);
+
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError(null);
@@ -176,6 +232,47 @@ export function RecordsAndReleasesView({
     }
   };
 
+  const openEditCitizen = (citizen: Citizen) => {
+    setEditingCitizen(citizen);
+    setEditContact(citizen.contactNumber);
+    setEditCitizenEmail(citizen.email);
+    setEditAddress(citizen.address);
+    setEditDistrict(citizen.district);
+    setEditCitizenError(null);
+  };
+
+  const handleSaveCitizenEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCitizen) return;
+    setEditCitizenError(null);
+    setSavingCitizen(true);
+    try {
+      await onUpdateCitizen(editingCitizen.id, {
+        contactNumber: editContact,
+        email: editCitizenEmail,
+        address: editAddress,
+        district: editDistrict,
+      });
+      setEditingCitizen(null);
+    } catch (err) {
+      setEditCitizenError(err instanceof Error ? err.message : 'Unable to update citizen.');
+    } finally {
+      setSavingCitizen(false);
+    }
+  };
+
+  const handleConfirmDeleteCitizen = async () => {
+    if (!selectedCitizen) return;
+    setDeleteCitizenError(null);
+    try {
+      await onDeleteCitizen(selectedCitizen.id);
+      setConfirmDeleteCitizen(false);
+      setSelectedCitizenId(null);
+    } catch (err) {
+      setDeleteCitizenError(err instanceof Error ? err.message : 'Unable to delete citizen.');
+    }
+  };
+
   const openRoleEditor = (staff: AgencyStaff) => {
     setEditingStaff(staff);
     setEditRole(
@@ -189,6 +286,25 @@ export function RecordsAndReleasesView({
         : 'Frontline Public Services'
     );
     setAdminError(null);
+  };
+
+  const handleQuickApprove = async (staff: AgencyStaff, role: StaffRole) => {
+    setAdminActionError(null);
+    try {
+      await onUpdateUserAccess(staff.uid, {
+        role,
+        active: true,
+        employeeCode: staff.employeeCode || `EMP-${String(staffList.length + 10).padStart(4, '0')}`,
+        officeUnit:
+          staff.officeUnit && staff.officeUnit !== 'Awaiting Role Assignment'
+            ? staff.officeUnit
+            : role === StaffRole.Officer
+            ? 'Clearances & Permits Division'
+            : 'Frontline Receiving Desk',
+      });
+    } catch (err) {
+      setAdminActionError(err instanceof Error ? err.message : 'Unable to approve staff.');
+    }
   };
 
   const handleRoleSave = async (e: React.FormEvent) => {
@@ -232,9 +348,9 @@ export function RecordsAndReleasesView({
         <div className="inline-flex flex-wrap items-center p-1 bg-[#112240] border border-[#233554] rounded-md self-start md:self-auto">
           <button
             type="button"
-            onClick={() => setActiveTab('directory')}
+            onClick={() => onTabChange('directory')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap ${
-              activeTab === 'directory'
+              effectiveTab === 'directory'
                 ? 'bg-[#FACC15] text-[#0A192F]'
                 : 'text-slate-300 hover:text-white'
             }`}
@@ -243,9 +359,9 @@ export function RecordsAndReleasesView({
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('releases')}
+            onClick={() => onTabChange('releases')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap ${
-              activeTab === 'releases'
+              effectiveTab === 'releases'
                 ? 'bg-[#FACC15] text-[#0A192F]'
                 : 'text-slate-300 hover:text-white'
             }`}
@@ -255,9 +371,9 @@ export function RecordsAndReleasesView({
           {isAdmin && (
             <button
               type="button"
-              onClick={() => setActiveTab('admin')}
+              onClick={() => onTabChange('admin')}
               className={`px-3.5 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
-                activeTab === 'admin'
+                effectiveTab === 'admin'
                   ? 'bg-[#FACC15] text-[#0A192F]'
                   : 'text-slate-300 hover:text-white'
               }`}
@@ -266,7 +382,7 @@ export function RecordsAndReleasesView({
               {pendingCount > 0 && (
                 <span
                   className={`font-mono text-[10px] px-1.5 py-0.5 rounded tabular-nums ${
-                    activeTab === 'admin'
+                    effectiveTab === 'admin'
                       ? 'bg-[#0A192F] text-[#FACC15]'
                       : 'bg-[#FACC15] text-[#0A192F]'
                   }`}
@@ -280,7 +396,7 @@ export function RecordsAndReleasesView({
       </div>
 
       {/* TAB 1: CITIZEN DIRECTORY */}
-      {activeTab === 'directory' && (
+      {effectiveTab === 'directory' && (
         <div className="no-print space-y-4">
           <div className="bg-[#112240] border border-[#233554] rounded-md p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="relative flex-1">
@@ -340,7 +456,11 @@ export function RecordsAndReleasesView({
                         return (
                           <tr
                             key={citizen.id}
-                            onClick={() => setSelectedCitizenId(citizen.id)}
+                            onClick={() => {
+                              setSelectedCitizenId(citizen.id);
+                              setConfirmDeleteCitizen(false);
+                              setDeleteCitizenError(null);
+                            }}
                             className={`cursor-pointer transition-colors ${
                               isSelected ? 'bg-[#1D3557]' : 'hover:bg-[#173054]/60'
                             }`}
@@ -379,16 +499,26 @@ export function RecordsAndReleasesView({
                 </p>
               ) : (
                 <>
-                  <div className="pb-4 border-b border-[#233554]">
-                    <p className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
-                      {selectedCitizen.citizenCode}
-                    </p>
-                    <h2 className="font-display text-lg font-bold text-white mt-0.5">
-                      {selectedCitizen.getFullName()}
-                    </h2>
-                    <p className="text-xs text-slate-300 mt-0.5">
-                      Registered {formatShortDate(selectedCitizen.registeredAt)}
-                    </p>
+                  <div className="pb-4 border-b border-[#233554] flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-mono text-xs font-semibold text-[#FACC15] tabular-nums">
+                        {selectedCitizen.citizenCode}
+                      </p>
+                      <h2 className="font-display text-lg font-bold text-white mt-0.5">
+                        {selectedCitizen.getFullName()}
+                      </h2>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        Registered {formatShortDate(selectedCitizen.registeredAt)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openEditCitizen(selectedCitizen)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded transition-colors shrink-0"
+                    >
+                      <Pencil className="w-3 h-3" aria-hidden="true" />
+                      <span>Edit Info</span>
+                    </button>
                   </div>
 
                   <dl className="space-y-2.5 text-xs">
@@ -463,6 +593,51 @@ export function RecordsAndReleasesView({
                       </div>
                     )}
                   </div>
+
+                  {isAdmin && (
+                    <div className="pt-4 border-t border-[#233554] space-y-2">
+                      {deleteCitizenError && (
+                        <div className="p-2.5 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded">
+                          {deleteCitizenError}
+                        </div>
+                      )}
+                      {!confirmDeleteCitizen ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeleteCitizen(true);
+                            setDeleteCitizenError(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-red-300 hover:text-red-200 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Delete Citizen Profile (Admin)</span>
+                        </button>
+                      ) : (
+                        <div className="p-3 bg-red-950/50 border border-red-700/60 rounded flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-red-200">
+                            Remove {selectedCitizen.citizenCode}?
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleConfirmDeleteCitizen}
+                              className="px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded"
+                            >
+                              Confirm Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCitizen(false)}
+                              className="px-3 py-1 text-xs font-medium text-slate-200 bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </aside>
@@ -471,7 +646,7 @@ export function RecordsAndReleasesView({
       )}
 
       {/* TAB 2: OFFICIAL RELEASE LOGS */}
-      {activeTab === 'releases' && (
+      {effectiveTab === 'releases' && (
         <div className="no-print space-y-4">
           <div className="bg-[#112240] border border-[#233554] rounded-md p-4">
             <div className="relative">
@@ -564,7 +739,7 @@ export function RecordsAndReleasesView({
       )}
 
       {/* TAB 3: ADMIN CONTROL PANEL (Admin Only) */}
-      {activeTab === 'admin' && isAdmin && (
+      {effectiveTab === 'admin' && isAdmin && (
         <div className="no-print space-y-4">
           <div className="bg-[#112240] border border-[#233554] rounded-md p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -574,17 +749,89 @@ export function RecordsAndReleasesView({
                   Administrator Role & Access Control
                 </h2>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Any Google user who signs in is placed in Pending Approval until an Administrator assigns their role and activates their account.
+                  Active Admin: <span className="font-mono text-white">{activeStaff.email}</span>. Any Google account that signs in starts as Pending Approval until you assign a role and activate access.
                 </p>
               </div>
             </div>
           </div>
 
+          {/* Admin KPI Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 bg-[#112240] border border-[#233554] rounded-md divide-y sm:divide-y-0 sm:divide-x divide-[#233554]">
+            <div className="p-4">
+              <p className="text-xs text-slate-300">Total Google Accounts</p>
+              <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
+                {adminStats.total}
+              </p>
+            </div>
+            <div className="p-4">
+              <p className="text-xs text-slate-300">Active Agency Staff</p>
+              <p className="mt-1 font-display text-2xl font-bold text-emerald-300 tabular-nums">
+                {adminStats.activeCount}
+              </p>
+            </div>
+            <div className="p-4">
+              <p className="text-xs text-slate-300">Pending Approval</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#FACC15] tabular-nums">
+                {adminStats.pendingCount}
+              </p>
+            </div>
+            <div className="p-4">
+              <p className="text-xs text-slate-300">Administrators</p>
+              <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
+                {adminStats.adminsCount}
+              </p>
+            </div>
+          </div>
+
+          {/* Admin Search & Status Filter */}
+          <div className="bg-[#112240] border border-[#233554] rounded-md p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div className="relative flex-1">
+              <Search
+                className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={adminQuery}
+                onChange={(e) => setAdminQuery(e.target.value)}
+                placeholder="Search staff by name, Google email, role, or unit..."
+                aria-label="Search staff accounts"
+                className={`${INPUT_CLASS} pl-9`}
+              />
+            </div>
+
+            <div className="inline-flex items-center p-1 bg-[#0A192F] border border-[#233554] rounded-md self-start sm:self-auto">
+              {(['ALL', 'PENDING', 'ACTIVE'] as const).map((filterKey) => (
+                <button
+                  key={filterKey}
+                  type="button"
+                  onClick={() => setAdminStatusFilter(filterKey)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                    adminStatusFilter === filterKey
+                      ? 'bg-[#FACC15] text-[#0A192F] font-semibold'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {filterKey === 'ALL' ? 'All' : filterKey === 'PENDING' ? 'Pending' : 'Active'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {adminActionError && (
+            <div
+              role="alert"
+              className="p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded-md"
+            >
+              {adminActionError}
+            </div>
+          )}
+
           <section className="bg-[#112240] border border-[#233554] rounded-md overflow-hidden">
-            {staffList.length === 0 ? (
+            {filteredStaff.length === 0 ? (
               <div className="p-8 text-center">
                 <p className="text-sm font-medium text-white">
-                  No Google accounts found yet.
+                  No matching Google accounts found.
                 </p>
               </div>
             ) : (
@@ -601,7 +848,7 @@ export function RecordsAndReleasesView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#233554] text-sm">
-                    {staffList.map((staff) => (
+                    {filteredStaff.map((staff) => (
                       <tr key={staff.uid} className="hover:bg-[#173054]/60 transition-colors">
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2.5">
@@ -620,6 +867,11 @@ export function RecordsAndReleasesView({
                             <div>
                               <p className="font-medium text-white text-[13px]">
                                 {staff.displayName}
+                                {staff.uid === activeStaff.uid && (
+                                  <span className="ml-2 text-[10px] font-mono text-[#FACC15]">
+                                    (You)
+                                  </span>
+                                )}
                               </p>
                               <p className="text-xs text-slate-300">{staff.email}</p>
                             </div>
@@ -654,13 +906,33 @@ export function RecordsAndReleasesView({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => openRoleEditor(staff)}
-                            className="px-3 py-1 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded transition-colors"
-                          >
-                            Manage Access
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            {staff.role === StaffRole.Pending && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickApprove(staff, StaffRole.Officer)}
+                                  className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded transition-colors"
+                                >
+                                  Approve Officer
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickApprove(staff, StaffRole.Clerk)}
+                                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded transition-colors"
+                                >
+                                  Approve Clerk
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openRoleEditor(staff)}
+                              className="px-3 py-1 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded transition-colors"
+                            >
+                              Manage Access
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -847,6 +1119,108 @@ export function RecordsAndReleasesView({
         </div>
       )}
 
+      {/* Modal: Edit Citizen Contact Details */}
+      {editingCitizen && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040C18]/75">
+          <div className="bg-[#112240] border border-[#233554] rounded-md w-full max-w-md p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#233554]">
+              <div>
+                <h2 className="font-display text-base font-bold text-white">
+                  Edit Citizen Contact Info
+                </h2>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  {editingCitizen.citizenCode} · {editingCitizen.getFullName()}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingCitizen(null)}
+                aria-label="Close edit citizen modal"
+                className="p-1.5 text-slate-300 hover:bg-[#173054] rounded"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {editCitizenError && (
+              <div className="mt-4 p-3 text-xs text-red-200 bg-red-950/70 border border-red-700/60 rounded">
+                {editCitizenError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveCitizenEdit} className="mt-4 space-y-3.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-200 mb-1">
+                  Contact Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editContact}
+                  onChange={(e) => setEditContact(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-200 mb-1">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  value={editCitizenEmail}
+                  onChange={(e) => setEditCitizenEmail(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-200 mb-1">
+                  Street / House Address *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-200 mb-1">
+                  District / Barangay
+                </label>
+                <select
+                  value={editDistrict}
+                  onChange={(e) => setEditDistrict(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  {DISTRICTS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="pt-3 border-t border-[#233554] flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingCitizen(null)}
+                  className="px-4 py-2 text-xs font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCitizen}
+                  className="px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] disabled:opacity-60 rounded-md"
+                >
+                  {savingCitizen ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Modal: Admin Role & Access Editor */}
       {editingStaff && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040C18]/75">
@@ -881,14 +1255,20 @@ export function RecordsAndReleasesView({
                 </label>
                 <select
                   value={editRole}
+                  disabled={editingStaff.uid === activeStaff.uid}
                   onChange={(e) => setEditRole(e.target.value as StaffRole)}
-                  className={INPUT_CLASS}
+                  className={`${INPUT_CLASS} disabled:opacity-60`}
                 >
                   <option value={StaffRole.Admin}>Administrator (Full Control)</option>
                   <option value={StaffRole.Officer}>Processing Officer (Review, Approve, Release)</option>
                   <option value={StaffRole.Clerk}>Records Clerk (Intake & Release)</option>
                   <option value={StaffRole.Pending}>Pending Approval (No Access)</option>
                 </select>
+                {editingStaff.uid === activeStaff.uid && (
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Current Administrator role cannot be downgraded while signed in.
+                  </p>
+                )}
               </div>
 
               <div>

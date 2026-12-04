@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Check, Search } from 'lucide-react';
+import { ArrowRight, Check, Printer, Search, Trash2, X } from 'lucide-react';
 import { formatCurrency, formatDateTime, formatShortDate } from '../components/Formatters';
 import { StatusLabel } from '../components/StatusLabel';
 import { AgencyStaff } from '../models/AgencyStaff';
@@ -14,6 +14,7 @@ interface TrackStatusViewProps {
   onSelectRequest: (id: string) => void;
   getCitizen: (id: string) => Citizen | undefined;
   activeStaff: AgencyStaff;
+  suggestedOrNumber: string;
   onUpdateStatus: (
     requestId: string,
     nextStatus: RequestStatus,
@@ -21,6 +22,7 @@ interface TrackStatusViewProps {
     claimDetails?: { claimedBy: string; orNumber: string }
   ) => Promise<void>;
   onUpdateNotes: (requestId: string, notes: string) => Promise<void>;
+  onDeleteRequest: (requestId: string) => Promise<void>;
   onNavigateNewRequest: () => void;
 }
 
@@ -45,8 +47,10 @@ export function TrackStatusView({
   onSelectRequest,
   getCitizen,
   activeStaff,
+  suggestedOrNumber,
   onUpdateStatus,
   onUpdateNotes,
+  onDeleteRequest,
   onNavigateNewRequest,
 }: TrackStatusViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,6 +64,8 @@ export function TrackStatusView({
   const [notesSavedBanner, setNotesSavedBanner] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showSlipModal, setShowSlipModal] = useState(false);
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -111,15 +117,13 @@ export function TrackStatusView({
       setRemarks('');
       setActionError(null);
       setNotesSavedBanner(false);
+      setConfirmDelete(false);
+      setShowSlipModal(false);
       const citizen = getCitizen(activeRequest.citizenId);
       setClaimedBy(citizen ? citizen.getNaturalName() : '');
-      setOrNumber(
-        activeRequest.feeAmount === 0
-          ? 'EXEMPT'
-          : `OR-${991520 + statusCounts[RequestStatus.Released]}`
-      );
+      setOrNumber(activeRequest.feeAmount === 0 ? 'EXEMPT' : suggestedOrNumber);
     }
-  }, [activeRequest?.id, activeRequest?.status]);
+  }, [activeRequest?.id, activeRequest?.status, suggestedOrNumber]);
 
   const handleTransition = async (nextStatus: RequestStatus) => {
     if (!activeRequest) return;
@@ -155,6 +159,20 @@ export function TrackStatusView({
     }
   };
 
+  const handleDeleteActiveRequest = async () => {
+    if (!activeRequest) return;
+    setActionError(null);
+    setUpdating(true);
+    try {
+      await onDeleteRequest(activeRequest.id);
+      setConfirmDelete(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to delete case.');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const allowedNext = activeRequest ? activeRequest.getNextAllowedStatuses() : [];
   const currentStageIdx = activeRequest ? WORKFLOW_STAGES.indexOf(activeRequest.status) : 0;
 
@@ -165,7 +183,7 @@ export function TrackStatusView({
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-6"
     >
-      <div>
+      <div className="no-print">
         <h1 className="font-display text-2xl font-bold text-white tracking-tight">
           Application & Case Tracking
         </h1>
@@ -175,7 +193,7 @@ export function TrackStatusView({
       </div>
 
       {/* Filter Toolbar */}
-      <section className="bg-[#112240] border border-[#233554] rounded-md p-4 space-y-3">
+      <section className="no-print bg-[#112240] border border-[#233554] rounded-md p-4 space-y-3">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <Search
@@ -236,7 +254,7 @@ export function TrackStatusView({
       </section>
 
       {/* Split Workspace: Applications List + Case Detail Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="no-print grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Table List */}
         <section className="lg:col-span-7 bg-[#112240] border border-[#233554] rounded-md overflow-hidden">
           {filteredRequests.length === 0 ? (
@@ -497,13 +515,20 @@ export function TrackStatusView({
                     {allowedNext.map((nextStatus) => {
                       const isForward =
                         WORKFLOW_STAGES.indexOf(nextStatus) > currentStageIdx;
+                      const requiresOfficerOrAdmin =
+                        nextStatus === RequestStatus.Approved && !activeStaff.canApprove();
                       return (
                         <button
                           key={nextStatus}
                           type="button"
-                          disabled={updating}
+                          disabled={updating || requiresOfficerOrAdmin}
+                          title={
+                            requiresOfficerOrAdmin
+                              ? 'Approval requires Processing Officer or Administrator role'
+                              : undefined
+                          }
                           onClick={() => handleTransition(nextStatus)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap disabled:opacity-60 ${
+                          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap disabled:opacity-50 ${
                             isForward
                               ? 'bg-[#FACC15] text-[#0A192F] hover:bg-[#EAB308]'
                               : 'bg-[#173054] text-white border border-[#233554] hover:bg-[#1E3A5F]'
@@ -517,13 +542,28 @@ export function TrackStatusView({
                       );
                     })}
                   </div>
+                  {allowedNext.includes(RequestStatus.Approved) && !activeStaff.canApprove() && (
+                    <p className="text-[11px] text-amber-300">
+                      Note: Only a Processing Officer or Administrator can approve applications.
+                    </p>
+                  )}
                 </div>
               ) : (
                 activeRequest.releaseRecord && (
-                  <div className="pt-4 border-t border-[#233554] space-y-1.5 text-xs bg-[#0A192F] p-3 rounded border border-[#233554]">
-                    <p className="font-semibold text-[#FACC15]">
-                      Official Release Recorded
-                    </p>
+                  <div className="pt-4 border-t border-[#233554] space-y-2 text-xs bg-[#0A192F] p-3 rounded border border-[#233554]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-[#FACC15]">
+                        Official Release Recorded
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowSlipModal(true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded transition-colors"
+                      >
+                        <Printer className="w-3 h-3" aria-hidden="true" />
+                        <span>View / Print Slip</span>
+                      </button>
+                    </div>
                     <p className="text-slate-300">
                       Release No.:{' '}
                       <span className="font-mono font-medium text-white tabular-nums">
@@ -595,10 +635,150 @@ export function TrackStatusView({
                   ))}
                 </ol>
               </div>
+
+              {/* Admin-Only Case Removal */}
+              {activeStaff.isAdmin() && (
+                <div className="pt-4 border-t border-[#233554]">
+                  {!confirmDelete ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-red-300 hover:text-red-200 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Delete Case Record (Admin)</span>
+                    </button>
+                  ) : (
+                    <div className="p-3 bg-red-950/50 border border-red-700/60 rounded flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-red-200">
+                        Permanently remove {activeRequest.referenceNumber}?
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={updating}
+                          onClick={handleDeleteActiveRequest}
+                          className="px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded"
+                        >
+                          Confirm Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          className="px-3 py-1 text-xs font-medium text-slate-200 bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </aside>
       </div>
+
+      {/* Printable Release Slip Modal */}
+      {showSlipModal && activeRequest && activeRequest.releaseRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040C18]/75 print:static print:bg-white print:p-0">
+          <div className="bg-white text-slate-900 border border-slate-200 rounded-md w-full max-w-lg p-6 print:border-0 print:max-w-none">
+            <div className="flex items-start justify-between pb-4 border-b border-slate-300">
+              <div>
+                <p className="text-xs font-semibold text-slate-500">
+                  OFFICE OF PUBLIC SERVICES & CIVIL RECORDS
+                </p>
+                <h2 className="font-display text-lg font-bold text-slate-900 mt-0.5">
+                  Official Release Acknowledgement Slip
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSlipModal(false)}
+                aria-label="Close release slip"
+                className="no-print p-1.5 text-slate-500 hover:bg-slate-100 rounded"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <dl className="mt-4 space-y-2.5 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Release Control No.</dt>
+                <dd className="font-mono font-semibold text-slate-900 tabular-nums">
+                  {activeRequest.releaseRecord.releaseNumber}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Application Reference</dt>
+                <dd className="font-mono text-slate-900 tabular-nums">
+                  {activeRequest.referenceNumber}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Document / Service</dt>
+                <dd className="font-medium text-slate-900 text-right">
+                  {activeRequest.serviceName}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Applicant</dt>
+                <dd className="text-slate-900 text-right">
+                  {activeCitizen ? activeCitizen.getFullName() : 'Registered Applicant'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Official Receipt (OR) No.</dt>
+                <dd className="font-mono text-slate-900 tabular-nums">
+                  {activeRequest.releaseRecord.orNumber}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Fee Assessed</dt>
+                <dd className="font-mono text-slate-900 tabular-nums">
+                  {formatCurrency(activeRequest.feeAmount)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 pt-2 border-t border-slate-200">
+                <dt className="text-slate-500">Claimed By</dt>
+                <dd className="font-semibold text-slate-900 text-right">
+                  {activeRequest.releaseRecord.claimedBy}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Releasing Officer</dt>
+                <dd className="text-slate-900 text-right">
+                  {activeRequest.releaseRecord.releasedByName}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Date & Time Released</dt>
+                <dd className="font-mono text-slate-900 tabular-nums text-right">
+                  {formatDateTime(activeRequest.releaseRecord.releasedAt)}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="no-print mt-6 pt-4 border-t border-slate-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSlipModal(false)}
+                className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md"
+              >
+                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Print Slip</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }

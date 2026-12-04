@@ -119,6 +119,33 @@ export class Citizen {
     );
   }
 
+  public updateContactDetails(updates: {
+    contactNumber: string;
+    email: string;
+    address: string;
+    district: string;
+  }): void {
+    const contact = updates.contactNumber.trim().slice(0, 40);
+    const address = updates.address.trim().slice(0, 240);
+    const district = updates.district.trim().slice(0, 120);
+    const email = updates.email.trim().slice(0, 200);
+
+    if (contact.length < 3) {
+      throw new Error('Contact number must be at least 3 characters.');
+    }
+    if (address.length < 2) {
+      throw new Error('Street / house address must be at least 2 characters.');
+    }
+    if (district.length < 2) {
+      throw new Error('District / Barangay is required.');
+    }
+
+    this._contactNumber = contact;
+    this._email = email;
+    this._address = address;
+    this._district = district;
+  }
+
   public toJSON(): CitizenDTO {
     return {
       id: this._id,

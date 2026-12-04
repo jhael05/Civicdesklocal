@@ -13,10 +13,12 @@ import { SERVICE_CATALOG, ServiceCategory } from '../models/types';
 
 interface HomeViewProps {
   activeStaff: AgencyStaff | null;
+  pendingUsersCount: number;
   signingIn: boolean;
   authError: string | null;
   onGoogleSignIn: () => Promise<void>;
   onNavigate: (view: AppView) => void;
+  onOpenAdminControl: () => void;
 }
 
 const PROCESS_STEPS = [
@@ -44,10 +46,12 @@ const PROCESS_STEPS = [
 
 export function HomeView({
   activeStaff,
+  pendingUsersCount,
   signingIn,
   authError,
   onGoogleSignIn,
   onNavigate,
+  onOpenAdminControl,
 }: HomeViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<ServiceCategory | 'ALL'>('ALL');
 
@@ -121,22 +125,43 @@ export function HomeView({
                 </p>
               </div>
             ) : (
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('overview')}
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md transition-colors whitespace-nowrap"
-                >
-                  <span>Open Operations Overview</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('new-request')}
-                  className="inline-flex items-center gap-2 px-4 py-3 text-sm font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md transition-colors whitespace-nowrap"
-                >
-                  <span>File New Request</span>
-                </button>
+              <div className="pt-2 space-y-3">
+                <p className="text-xs text-slate-300">
+                  Signed in as{' '}
+                  <span className="font-mono text-white">{activeStaff.email}</span> ·{' '}
+                  <span className="font-semibold text-[#FACC15]">
+                    {activeStaff.getRoleLabel()}
+                  </span>
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('overview')}
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#0A192F] bg-[#FACC15] hover:bg-[#EAB308] rounded-md transition-colors whitespace-nowrap"
+                  >
+                    <span>Open Operations Overview</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('new-request')}
+                    className="inline-flex items-center gap-2 px-4 py-3 text-sm font-medium text-white bg-[#173054] border border-[#233554] hover:bg-[#1E3A5F] rounded-md transition-colors whitespace-nowrap"
+                  >
+                    <span>File New Request</span>
+                  </button>
+                  {activeStaff.isAdmin() && (
+                    <button
+                      type="button"
+                      onClick={onOpenAdminControl}
+                      className="inline-flex items-center gap-2 px-4 py-3 text-sm font-medium text-[#FACC15] bg-[#0A192F] border border-[#FACC15]/50 hover:bg-[#173054] rounded-md transition-colors whitespace-nowrap"
+                    >
+                      <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        Admin Portal{pendingUsersCount > 0 ? ` (${pendingUsersCount} pending)` : ''}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>

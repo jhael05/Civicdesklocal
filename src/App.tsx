@@ -19,6 +19,7 @@ export default function App() {
 
   const [version, setVersion] = useState(0);
   const [activeView, setActiveView] = useState<AppView>('home');
+  const [recordsTab, setRecordsTab] = useState<'directory' | 'releases' | 'admin'>('directory');
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -49,6 +50,7 @@ export default function App() {
       requests: manager.getAllRequests(),
       citizens: manager.getCitizens(),
       releaseLogs: manager.getReleaseLogs(),
+      suggestedOrNumber: manager.getSuggestedNextOrNumber(),
       staffList,
       pendingUsersCount: staffList.filter((s) => s.role === StaffRole.Pending).length,
     };
@@ -103,6 +105,17 @@ export default function App() {
     return manager.registerCitizen(input);
   };
 
+  const handleUpdateCitizen = async (
+    citizenId: string,
+    updates: Parameters<RequestManager['updateCitizenContact']>[1]
+  ) => {
+    return manager.updateCitizenContact(citizenId, updates);
+  };
+
+  const handleDeleteCitizen = async (citizenId: string) => {
+    await manager.deleteCitizen(citizenId);
+  };
+
   const handleSubmitRequest = async (
     input: Parameters<RequestManager['createServiceRequest']>[0]
   ) => {
@@ -124,11 +137,21 @@ export default function App() {
     await manager.updateRequestNotes(requestId, notes);
   };
 
+  const handleDeleteRequest = async (requestId: string) => {
+    await manager.deleteRequest(requestId);
+    setSelectedRequestId((prev) => (prev === requestId ? null : prev));
+  };
+
   const handleUpdateUserAccess = async (
     targetUid: string,
     updates: Parameters<RequestManager['updateUserAccessByAdmin']>[1]
   ) => {
     await manager.updateUserAccessByAdmin(targetUid, updates);
+  };
+
+  const handleOpenAdminControl = () => {
+    setRecordsTab('admin');
+    setActiveView('records');
   };
 
   if (!snapshot.authReady) {
@@ -158,10 +181,12 @@ export default function App() {
             <HomeView
               key="home"
               activeStaff={snapshot.activeStaff}
+              pendingUsersCount={snapshot.pendingUsersCount}
               signingIn={signingIn}
               authError={authError}
               onGoogleSignIn={handleGoogleSignIn}
               onNavigate={setActiveView}
+              onOpenAdminControl={handleOpenAdminControl}
             />
           )}
 
@@ -196,8 +221,10 @@ export default function App() {
                 onSelectRequest={setSelectedRequestId}
                 getCitizen={(id) => manager.getCitizenById(id)}
                 activeStaff={snapshot.activeStaff}
+                suggestedOrNumber={snapshot.suggestedOrNumber}
                 onUpdateStatus={handleUpdateStatus}
                 onUpdateNotes={handleUpdateNotes}
+                onDeleteRequest={handleDeleteRequest}
                 onNavigateNewRequest={() => setActiveView('new-request')}
               />
             )}
@@ -211,11 +238,15 @@ export default function App() {
                 releaseLogs={snapshot.releaseLogs}
                 staffList={snapshot.staffList}
                 activeStaff={snapshot.activeStaff}
+                activeTab={recordsTab}
+                onTabChange={setRecordsTab}
                 getCitizen={(id) => manager.getCitizenById(id)}
                 getRequestsByCitizen={(citizenId) =>
                   manager.getRequestsByCitizen(citizenId)
                 }
                 onRegisterCitizen={handleCreateCitizen}
+                onUpdateCitizen={handleUpdateCitizen}
+                onDeleteCitizen={handleDeleteCitizen}
                 onUpdateUserAccess={handleUpdateUserAccess}
                 onInspectRequest={handleInspectRequest}
               />

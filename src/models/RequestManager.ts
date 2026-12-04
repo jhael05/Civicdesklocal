@@ -6,6 +6,7 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -98,6 +99,23 @@ export class RequestManager {
 
   public getRequestsByCitizen(citizenId: string): ServiceRequest[] {
     return this.getAllRequests().filter((r) => r.citizenId === citizenId);
+  }
+
+  private extractTrailingSeq(code: string, fallback: number): number {
+    const match = code.match(/(\d+)$/);
+    if (!match) return fallback;
+    const parsed = Number.parseInt(match[1], 10);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
+  public getSuggestedNextOrNumber(): string {
+    let maxOr = 991508;
+    for (const req of this._requests) {
+      if (req.releaseRecord?.orNumber && req.releaseRecord.orNumber !== 'EXEMPT') {
+        maxOr = Math.max(maxOr, this.extractTrailingSeq(req.releaseRecord.orNumber, maxOr));
+      }
+    }
+    return `OR-${maxOr + 1}`;
   }
 
   public getReleaseLogs(query: string = ''): ServiceRequest[] {
@@ -293,15 +311,31 @@ export class RequestManager {
         await setDoc(ref, dto);
       } else {
         const data = existing.data() as AgencyStaffDTO;
+        const nextDisplayName = (fbUser.displayName || data.displayName || 'Agency User').slice(0, 120);
+        const nextPhotoURL = (fbUser.photoURL || '').slice(0, 500);
+        const needsBootstrapUpgrade =
+          isBootstrap && (data.role !== StaffRole.Admin || !data.active);
+
         if (
-          data.displayName !== fbUser.displayName ||
-          data.photoURL !== (fbUser.photoURL || '')
+          needsBootstrapUpgrade ||
+          data.displayName !== nextDisplayName ||
+          (data.photoURL || '') !== nextPhotoURL
         ) {
-          await updateDoc(ref, {
-            displayName: (fbUser.displayName || data.displayName).slice(0, 120),
-            photoURL: (fbUser.photoURL || '').slice(0, 500),
+          const patch: Partial<AgencyStaffDTO> = {
+            displayName: nextDisplayName,
+            photoURL: nextPhotoURL,
             updatedAt: now,
-          });
+          };
+          if (needsBootstrapUpgrade) {
+            patch.role = StaffRole.Admin;
+            patch.active = true;
+            patch.employeeCode = data.employeeCode || 'EMP-0001';
+            patch.officeUnit =
+              !data.officeUnit || data.officeUnit === 'Awaiting Role Assignment'
+                ? 'Office of the City Registrar'
+                : data.officeUnit;
+          }
+          await updateDoc(ref, patch);
         }
       }
     } catch (err) {
@@ -395,19 +429,47 @@ export class RequestManager {
       throw new Error('Only an Administrator can reset sample agency records.');
     }
 
-    const batch = writeBatch(db);
     const citizens = buildSeedCitizens(uid);
     const requests = buildSeedRequests(uid);
-
-    for (const c of citizens) {
-      batch.set(doc(db, 'citizens', c.id), c);
-    }
-    for (const r of requests) {
-      batch.set(doc(db, 'requests', r.id), r);
-    }
+    const seedCitizenIds = new Set(citizens.map((c) => c.id));
+    const seedRequestIds = new Set(requests.map((r) => r.id));
 
     try {
-      await batch.commit();
+      const [existingReqSnap, existingCitSnap] = await Promise.all([
+        getDocs(collection(db, 'requests')),
+        getDocs(collection(db, 'citizens')),
+      ]);
+
+      // Remove non-seed requests first, then upsert citizens, then upsert requests
+      const cleanupBatch = writeBatch(db);
+      let hasCleanup = false;
+      for (const reqDoc of existingReqSnap.docs) {
+        if (!seedRequestIds.has(reqDoc.id)) {
+          cleanupBatch.delete(reqDoc.ref);
+          hasCleanup = true;
+        }
+      }
+      for (const citDoc of existingCitSnap.docs) {
+        if (!seedCitizenIds.has(citDoc.id)) {
+          cleanupBatch.delete(citDoc.ref);
+          hasCleanup = true;
+        }
+      }
+      if (hasCleanup) {
+        await cleanupBatch.commit();
+      }
+
+      const citizenBatch = writeBatch(db);
+      for (const c of citizens) {
+        citizenBatch.set(doc(db, 'citizens', c.id), c);
+      }
+      await citizenBatch.commit();
+
+      const requestBatch = writeBatch(db);
+      for (const r of requests) {
+        requestBatch.set(doc(db, 'requests', r.id), r);
+      }
+      await requestBatch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'citizens_and_requests_seed');
     }
@@ -431,8 +493,11 @@ export class RequestManager {
     }
 
     const id = `cit-${Date.now()}`;
-    const nextSequence = this._citizens.length + 41;
-    const citizenCode = `CIT-2026-${String(nextSequence).padStart(4, '0')}`;
+    let maxSeq = 46;
+    for (const c of this._citizens) {
+      maxSeq = Math.max(maxSeq, this.extractTrailingSeq(c.citizenCode, maxSeq));
+    }
+    const citizenCode = `CIT-2026-${String(maxSeq + 1).padStart(4, '0')}`;
 
     const citizen = new Citizen({
       id,
@@ -456,6 +521,58 @@ export class RequestManager {
       return citizen;
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `citizens/${id}`);
+    }
+  }
+
+  public async updateCitizenContact(
+    citizenId: string,
+    updates: {
+      contactNumber: string;
+      email: string;
+      address: string;
+      district: string;
+    }
+  ): Promise<Citizen> {
+    const staff = this._activeStaff;
+    if (!staff || !staff.isActiveStaff()) {
+      throw new Error('Active staff permissions required to update citizen records.');
+    }
+    const existing = this.getCitizenById(citizenId);
+    if (!existing) {
+      throw new Error('Citizen record not found.');
+    }
+
+    const updated = Citizen.fromJSON(existing.toJSON());
+    updated.updateContactDetails(updates);
+    const dto = updated.toJSON();
+
+    try {
+      await updateDoc(doc(db, 'citizens', citizenId), {
+        contactNumber: dto.contactNumber,
+        email: dto.email,
+        address: dto.address,
+        district: dto.district,
+      });
+      return updated;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `citizens/${citizenId}`);
+    }
+  }
+
+  public async deleteCitizen(citizenId: string): Promise<void> {
+    const admin = this._activeStaff;
+    if (!admin || !admin.isAdmin()) {
+      throw new Error('Only an Administrator can delete citizen records.');
+    }
+    if (this.getRequestsByCitizen(citizenId).length > 0) {
+      throw new Error(
+        'Cannot delete citizen profile while service requests are linked to this record.'
+      );
+    }
+    try {
+      await deleteDoc(doc(db, 'citizens', citizenId));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `citizens/${citizenId}`);
     }
   }
 
@@ -485,8 +602,11 @@ export class RequestManager {
 
     const id = `req-${Date.now()}`;
     const now = new Date().toISOString();
-    const seqNumber = this._requests.length + 101;
-    const referenceNumber = `REQ-2026-${String(seqNumber).padStart(4, '0')}`;
+    let maxReqSeq = 107;
+    for (const r of this._requests) {
+      maxReqSeq = Math.max(maxReqSeq, this.extractTrailingSeq(r.referenceNumber, maxReqSeq));
+    }
+    const referenceNumber = `REQ-2026-${String(maxReqSeq + 1).padStart(4, '0')}`;
 
     const request = new ServiceRequest({
       id,
@@ -546,10 +666,18 @@ export class RequestManager {
       | undefined;
 
     if (nextStatus === RequestStatus.Released) {
-      const releasedCount = this._requests.filter((r) => r.isCompleted()).length;
+      let maxRelSeq = 85;
+      for (const r of this._requests) {
+        if (r.releaseRecord?.releaseNumber) {
+          maxRelSeq = Math.max(
+            maxRelSeq,
+            this.extractTrailingSeq(r.releaseRecord.releaseNumber, maxRelSeq)
+          );
+        }
+      }
       const citizen = this.getCitizenById(updatedReq.citizenId);
       releaseInfo = {
-        releaseNumber: `REL-2026-${String(releasedCount + 84).padStart(4, '0')}`,
+        releaseNumber: `REL-2026-${String(maxRelSeq + 1).padStart(4, '0')}`,
         claimedBy:
           claimDetails?.claimedBy.trim() ||
           citizen?.getNaturalName() ||
@@ -557,7 +685,7 @@ export class RequestManager {
         orNumber:
           updatedReq.feeAmount === 0
             ? 'EXEMPT'
-            : claimDetails?.orNumber.trim() || `OR-${991520 + releasedCount}`,
+            : claimDetails?.orNumber.trim() || this.getSuggestedNextOrNumber(),
       };
     }
 
@@ -596,6 +724,18 @@ export class RequestManager {
     }
   }
 
+  public async deleteRequest(requestId: string): Promise<void> {
+    const admin = this._activeStaff;
+    if (!admin || !admin.isAdmin()) {
+      throw new Error('Only an Administrator can delete service request records.');
+    }
+    try {
+      await deleteDoc(doc(db, 'requests', requestId));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `requests/${requestId}`);
+    }
+  }
+
   public async updateUserAccessByAdmin(
     targetUid: string,
     updates: {
@@ -608,6 +748,14 @@ export class RequestManager {
     const admin = this._activeStaff;
     if (!admin || !admin.isAdmin()) {
       throw new Error('Only an Administrator can manage user roles and access.');
+    }
+    if (
+      targetUid === admin.uid &&
+      (updates.role !== StaffRole.Admin || !updates.active)
+    ) {
+      throw new Error(
+        'You cannot demote or deactivate your own Administrator account while signed in.'
+      );
     }
     try {
       await updateDoc(doc(db, 'users', targetUid), {

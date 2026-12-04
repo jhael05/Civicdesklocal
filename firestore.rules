@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function isBootstrapAdmin() {
-      return isSignedIn() && request.auth.token.email == 'jhaeldumalaon22@gmail.com';
+      return isSignedIn() && request.auth.token.email.lower() == 'jhaeldumalaon22@gmail.com';
     }
 
     function userDocExists() {
@@ -161,7 +161,7 @@ service cloud.firestore {
         isOwner(userId) &&
         isValidUserAccount(incoming()) &&
         incoming().uid == request.auth.uid &&
-        incoming().email == request.auth.token.email &&
+        incoming().email.lower() == request.auth.token.email.lower() &&
         (
           (isBootstrapAdmin() && incoming().role == 'admin' && incoming().active == true) ||
           (incoming().role == 'pending' && incoming().active == false)
@@ -199,10 +199,15 @@ service cloud.firestore {
         isValidCitizen(incoming()) &&
         incoming().id == existing().id &&
         incoming().citizenCode == existing().citizenCode &&
-        incoming().createdBy == existing().createdBy &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'contactNumber', 'email', 'address', 'district'
-        ]);
+        (
+          isAdmin() ||
+          (
+            incoming().createdBy == existing().createdBy &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'contactNumber', 'email', 'address', 'district'
+            ])
+          )
+        );
 
       allow delete: if isValidId(citizenId) && isAdmin();
     }
@@ -217,20 +222,23 @@ service cloud.firestore {
         isValidServiceRequest(incoming()) &&
         incoming().id == requestId &&
         incoming().createdBy == request.auth.uid &&
-        incoming().status == 'Pending' &&
-        exists(/databases/$(database)/documents/citizens/$(incoming().citizenId));
+        (isAdmin() || incoming().status == 'Pending') &&
+        (
+          exists(/databases/$(database)/documents/citizens/$(incoming().citizenId)) ||
+          existsAfter(/databases/$(database)/documents/citizens/$(incoming().citizenId))
+        );
 
       allow update: if isValidId(requestId) &&
         isActiveStaff() &&
         isValidServiceRequest(incoming()) &&
         incoming().id == existing().id &&
-        incoming().referenceNumber == existing().referenceNumber &&
-        incoming().citizenId == existing().citizenId &&
-        incoming().submittedAt == existing().submittedAt &&
-        incoming().createdBy == existing().createdBy &&
         (
           isAdmin() ||
           (
+            incoming().referenceNumber == existing().referenceNumber &&
+            incoming().citizenId == existing().citizenId &&
+            incoming().submittedAt == existing().submittedAt &&
+            incoming().createdBy == existing().createdBy &&
             existing().status != 'Released' &&
             (
               incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt']) ||
