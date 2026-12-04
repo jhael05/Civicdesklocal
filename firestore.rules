@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() && request.auth.token.email == 'jhaeldumalaon22@gmail.com';
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        userDocExists() &&
+        currentUserDoc().role == 'admin' &&
+        currentUserDoc().active == true
+      );
+    }
+
+    function isActiveStaff() {
+      return isBootstrapAdmin() || (
+        userDocExists() &&
+        currentUserDoc().active == true &&
+        currentUserDoc().role in ['admin', 'officer', 'clerk']
+      );
+    }
+
+    function canApproveRequests() {
+      return isBootstrapAdmin() || (
+        userDocExists() &&
+        currentUserDoc().active == true &&
+        currentUserDoc().role in ['admin', 'officer']
+      );
+    }
+
+    function isValidStatusTransition(prevStatus, nextStatus) {
+      return (prevStatus == 'Pending' && nextStatus == 'Under Review') ||
+        (prevStatus == 'Under Review' && nextStatus in ['Approved', 'Pending']) ||
+        (prevStatus == 'Approved' && nextStatus in ['Released', 'Under Review']);
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'role', 'officeUnit', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'photoURL', 'employeeCode', 'role', 'officeUnit', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+      (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+      (!('employeeCode' in data) || (data.employeeCode is string && data.employeeCode.size() <= 40)) &&
+      data.role in ['admin', 'officer', 'clerk', 'pending'] &&
+      data.officeUnit is string && data.officeUnit.size() <= 120 &&
+      data.active is bool &&
+      data.createdAt is string && data.createdAt.size() <= 64 &&
+      data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidCitizen(data) {
+      return data.keys().hasAll([
+        'id', 'citizenCode', 'firstName', 'lastName', 'contactNumber',
+        'address', 'district', 'idType', 'idNumber', 'registeredAt', 'createdBy'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'citizenCode', 'firstName', 'middleName', 'lastName', 'birthDate',
+        'contactNumber', 'email', 'address', 'district', 'idType', 'idNumber',
+        'registeredAt', 'createdBy'
+      ]) &&
+      isValidId(data.id) &&
+      data.citizenCode is string && data.citizenCode.size() >= 3 && data.citizenCode.size() <= 40 &&
+      data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 80 &&
+      (!('middleName' in data) || (data.middleName is string && data.middleName.size() <= 80)) &&
+      data.lastName is string && data.lastName.size() >= 1 && data.lastName.size() <= 80 &&
+      (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 32)) &&
+      data.contactNumber is string && data.contactNumber.size() >= 3 && data.contactNumber.size() <= 40 &&
+      (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+      data.address is string && data.address.size() >= 2 && data.address.size() <= 240 &&
+      data.district is string && data.district.size() >= 2 && data.district.size() <= 120 &&
+      data.idType is string && data.idType.size() >= 2 && data.idType.size() <= 80 &&
+      data.idNumber is string && data.idNumber.size() >= 2 && data.idNumber.size() <= 80 &&
+      data.registeredAt is string && data.registeredAt.size() <= 64 &&
+      isValidId(data.createdBy);
+    }
+
+    function isValidServiceRequest(data) {
+      return data.keys().hasAll([
+        'id', 'referenceNumber', 'citizenId', 'serviceCode', 'serviceName',
+        'category', 'purpose', 'status', 'feeAmount', 'submittedAt',
+        'updatedAt', 'assignedStaffId', 'submittedRequirements', 'statusHistory', 'createdBy'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'referenceNumber', 'citizenId', 'serviceCode', 'serviceName',
+        'category', 'purpose', 'status', 'feeAmount', 'submittedAt',
+        'updatedAt', 'assignedStaffId', 'notes', 'submittedRequirements',
+        'statusHistory', 'releaseRecord', 'createdBy'
+      ]) &&
+      isValidId(data.id) &&
+      data.referenceNumber is string && data.referenceNumber.size() >= 3 && data.referenceNumber.size() <= 40 &&
+      isValidId(data.citizenId) &&
+      data.serviceCode is string && data.serviceCode.size() >= 2 && data.serviceCode.size() <= 40 &&
+      data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 120 &&
+      data.category in ['Certification', 'Clearance', 'Permit', 'Official Record'] &&
+      data.purpose is string && data.purpose.size() >= 2 && data.purpose.size() <= 300 &&
+      data.status in ['Pending', 'Under Review', 'Approved', 'Released'] &&
+      data.feeAmount is number && data.feeAmount >= 0 && data.feeAmount <= 100000 &&
+      data.submittedAt is string && data.submittedAt.size() <= 64 &&
+      data.updatedAt is string && data.updatedAt.size() <= 64 &&
+      isValidId(data.assignedStaffId) &&
+      (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+      data.submittedRequirements is list && data.submittedRequirements.size() <= 20 &&
+      (data.submittedRequirements.size() == 0 || data.submittedRequirements[0] is string) &&
+      data.statusHistory is list && data.statusHistory.size() >= 1 && data.statusHistory.size() <= 30 &&
+      data.statusHistory[0] is map &&
+      (!('releaseRecord' in data) || data.releaseRecord == null || data.releaseRecord is map) &&
+      isValidId(data.createdBy);
+    }
+
+    // Connection check endpoint
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Staff & User accounts (Admin-controlled RBAC)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        (
+          (isBootstrapAdmin() && incoming().role == 'admin' && incoming().active == true) ||
+          (incoming().role == 'pending' && incoming().active == false)
+        );
+
+      allow update: if isValidId(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Registered Citizen Directory
+    match /citizens/{citizenId} {
+      allow get: if isValidId(citizenId) && isActiveStaff();
+      allow list: if isActiveStaff();
+
+      allow create: if isValidId(citizenId) &&
+        isActiveStaff() &&
+        isValidCitizen(incoming()) &&
+        incoming().id == citizenId &&
+        incoming().createdBy == request.auth.uid;
+
+      allow update: if isValidId(citizenId) &&
+        isActiveStaff() &&
+        isValidCitizen(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().citizenCode == existing().citizenCode &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'contactNumber', 'email', 'address', 'district'
+        ]);
+
+      allow delete: if isValidId(citizenId) && isAdmin();
+    }
+
+    // Citizen Service Requests & Case Tracking
+    match /requests/{requestId} {
+      allow get: if isValidId(requestId) && isActiveStaff();
+      allow list: if isActiveStaff();
+
+      allow create: if isValidId(requestId) &&
+        isActiveStaff() &&
+        isValidServiceRequest(incoming()) &&
+        incoming().id == requestId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        exists(/databases/$(database)/documents/citizens/$(incoming().citizenId));
+
+      allow update: if isValidId(requestId) &&
+        isActiveStaff() &&
+        isValidServiceRequest(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().referenceNumber == existing().referenceNumber &&
+        incoming().citizenId == existing().citizenId &&
+        incoming().submittedAt == existing().submittedAt &&
+        incoming().createdBy == existing().createdBy &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'Released' &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt']) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'updatedAt', 'assignedStaffId', 'statusHistory', 'releaseRecord'
+                ]) &&
+                isValidStatusTransition(existing().status, incoming().status) &&
+                (incoming().status != 'Approved' || canApproveRequests())
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+  }
+}

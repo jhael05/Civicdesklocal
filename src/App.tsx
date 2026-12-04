@@ -1,0 +1,229 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
+import { AppShell, AppView } from './components/AppShell';
+import { RequestManager } from './models/RequestManager';
+import { RequestStatus, StaffRole } from './models/types';
+import { AboutUsView } from './views/AboutUsView';
+import { HomeView } from './views/HomeView';
+import { NewRequestView } from './views/NewRequestView';
+import { OverviewView } from './views/OverviewView';
+import { RecordsAndReleasesView } from './views/RecordsAndReleasesView';
+import { TrackStatusView } from './views/TrackStatusView';
+
+export default function App() {
+  const managerRef = useRef<RequestManager | null>(null);
+  if (!managerRef.current) {
+    managerRef.current = new RequestManager();
+  }
+  const manager = managerRef.current;
+
+  const [version, setVersion] = useState(0);
+  const [activeView, setActiveView] = useState<AppView>('home');
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [fatalError, setFatalError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    const unsub = manager.subscribe(
+      () => setVersion((v) => v + 1),
+      (err) => setFatalError(err)
+    );
+    return unsub;
+  }, [manager]);
+
+  if (fatalError) {
+    throw fatalError;
+  }
+
+  const refresh = () => setVersion((v) => v + 1);
+
+  const snapshot = useMemo(() => {
+    const activeStaff = manager.getActiveStaff();
+    const staffList = manager.getStaffList();
+    return {
+      authReady: manager.isAuthReady(),
+      activeStaff,
+      isApprovedStaff: manager.isActiveStaff(),
+      summary: manager.getAgencySummary(),
+      requests: manager.getAllRequests(),
+      citizens: manager.getCitizens(),
+      releaseLogs: manager.getReleaseLogs(),
+      staffList,
+      pendingUsersCount: staffList.filter((s) => s.role === StaffRole.Pending).length,
+    };
+  }, [manager, version]);
+
+  // If user signs out or loses staff role while on a protected view, return to Home
+  const effectiveView: AppView =
+    activeView === 'home' || activeView === 'about' || snapshot.isApprovedStaff
+      ? activeView
+      : 'home';
+
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    setSigningIn(true);
+    try {
+      await manager.signInWithGoogle();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+      if (msg.includes('popup-closed-by-user')) {
+        setAuthError('Google sign-in window was closed before completing authentication.');
+      } else if (msg.includes('popup-blocked')) {
+        setAuthError('Pop-up was blocked by the browser. Please allow pop-ups for this site and try again.');
+      } else {
+        setAuthError(msg);
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthError(null);
+    await manager.signOut();
+    setSelectedRequestId(null);
+    setActiveView('home');
+    refresh();
+  };
+
+  const handleInspectRequest = (requestId: string) => {
+    setSelectedRequestId(requestId);
+    setActiveView('track-status');
+  };
+
+  const handleResetData = async () => {
+    await manager.resetToSampleData();
+    setSelectedRequestId(null);
+  };
+
+  const handleCreateCitizen = async (
+    input: Parameters<RequestManager['registerCitizen']>[0]
+  ) => {
+    return manager.registerCitizen(input);
+  };
+
+  const handleSubmitRequest = async (
+    input: Parameters<RequestManager['createServiceRequest']>[0]
+  ) => {
+    const req = await manager.createServiceRequest(input);
+    setSelectedRequestId(req.id);
+    return req;
+  };
+
+  const handleUpdateStatus = async (
+    requestId: string,
+    nextStatus: RequestStatus,
+    remarks: string,
+    claimDetails?: { claimedBy: string; orNumber: string }
+  ) => {
+    await manager.transitionRequestStatus(requestId, nextStatus, remarks, claimDetails);
+  };
+
+  const handleUpdateNotes = async (requestId: string, notes: string) => {
+    await manager.updateRequestNotes(requestId, notes);
+  };
+
+  const handleUpdateUserAccess = async (
+    targetUid: string,
+    updates: Parameters<RequestManager['updateUserAccessByAdmin']>[1]
+  ) => {
+    await manager.updateUserAccessByAdmin(targetUid, updates);
+  };
+
+  if (!snapshot.authReady) {
+    return (
+      <div className="min-h-screen bg-[#0A192F] text-white flex items-center justify-center p-6">
+        <div className="bg-[#112240] border border-[#233554] rounded-md px-6 py-5 text-sm text-slate-200">
+          Initializing CivicDesk portal...
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <AppShell
+        activeView={effectiveView}
+        onNavigate={setActiveView}
+        activeStaff={snapshot.activeStaff}
+        pendingUsersCount={snapshot.pendingUsersCount}
+        onGoogleSignIn={handleGoogleSignIn}
+        onSignOut={handleSignOut}
+        onResetData={handleResetData}
+        signingIn={signingIn}
+      >
+        <AnimatePresence mode="wait">
+          {effectiveView === 'home' && (
+            <HomeView
+              key="home"
+              activeStaff={snapshot.activeStaff}
+              signingIn={signingIn}
+              authError={authError}
+              onGoogleSignIn={handleGoogleSignIn}
+              onNavigate={setActiveView}
+            />
+          )}
+
+          {effectiveView === 'overview' && snapshot.isApprovedStaff && (
+            <OverviewView
+              key="overview"
+              summary={snapshot.summary}
+              recentRequests={snapshot.requests}
+              getCitizen={(id) => manager.getCitizenById(id)}
+              onNavigate={setActiveView}
+              onInspectRequest={handleInspectRequest}
+            />
+          )}
+
+          {effectiveView === 'new-request' && snapshot.isApprovedStaff && (
+            <NewRequestView
+              key="new-request"
+              citizens={snapshot.citizens}
+              onCreateCitizen={handleCreateCitizen}
+              onSubmitRequest={handleSubmitRequest}
+              onTrackCreated={handleInspectRequest}
+            />
+          )}
+
+          {effectiveView === 'track-status' &&
+            snapshot.isApprovedStaff &&
+            snapshot.activeStaff && (
+              <TrackStatusView
+                key="track-status"
+                requests={snapshot.requests}
+                selectedRequestId={selectedRequestId}
+                onSelectRequest={setSelectedRequestId}
+                getCitizen={(id) => manager.getCitizenById(id)}
+                activeStaff={snapshot.activeStaff}
+                onUpdateStatus={handleUpdateStatus}
+                onUpdateNotes={handleUpdateNotes}
+                onNavigateNewRequest={() => setActiveView('new-request')}
+              />
+            )}
+
+          {effectiveView === 'records' &&
+            snapshot.isApprovedStaff &&
+            snapshot.activeStaff && (
+              <RecordsAndReleasesView
+                key="records"
+                citizens={snapshot.citizens}
+                releaseLogs={snapshot.releaseLogs}
+                staffList={snapshot.staffList}
+                activeStaff={snapshot.activeStaff}
+                getCitizen={(id) => manager.getCitizenById(id)}
+                getRequestsByCitizen={(citizenId) =>
+                  manager.getRequestsByCitizen(citizenId)
+                }
+                onRegisterCitizen={handleCreateCitizen}
+                onUpdateUserAccess={handleUpdateUserAccess}
+                onInspectRequest={handleInspectRequest}
+              />
+            )}
+
+          {effectiveView === 'about' && <AboutUsView key="about" />}
+        </AnimatePresence>
+      </AppShell>
+    </MotionConfig>
+  );
+}

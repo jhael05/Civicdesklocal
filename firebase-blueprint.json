@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated Google user profile and agency role assignment controlled by Administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "employeeCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "officer", "clerk", "pending"]
+        },
+        "officeUnit": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "officeUnit",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Citizen": {
+      "title": "Citizen",
+      "description": "Registered local citizen / applicant record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "citizenCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "firstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "middleName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lastName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "contactNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "address": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "idType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "idNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "registeredAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "citizenCode",
+        "firstName",
+        "lastName",
+        "contactNumber",
+        "address",
+        "district",
+        "idType",
+        "idNumber",
+        "registeredAt",
+        "createdBy"
+      ]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "Citizen service application with workflow state and audit history.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "citizenId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serviceCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "serviceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Certification", "Clearance", "Permit", "Official Record"]
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Under Review", "Approved", "Released"]
+        },
+        "feeAmount": {
+          "type": "number"
+        },
+        "submittedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "assignedStaffId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "submittedRequirements": {
+          "type": "array"
+        },
+        "statusHistory": {
+          "type": "array"
+        },
+        "releaseRecord": {
+          "type": "object"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "referenceNumber",
+        "citizenId",
+        "serviceCode",
+        "serviceName",
+        "category",
+        "purpose",
+        "status",
+        "feeAmount",
+        "submittedAt",
+        "updatedAt",
+        "assignedStaffId",
+        "submittedRequirements",
+        "statusHistory",
+        "createdBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Google-authenticated user accounts with admin-controlled roles and activation state."
+    },
+    "/citizens/{citizenId}": {
+      "schema": { "$ref": "#/entities/Citizen" },
+      "description": "Registered local citizens and applicant contact/ID profiles."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ServiceRequest" },
+      "description": "Citizen service requests, workflow status tracking, and release records."
+    }
+  }
+}

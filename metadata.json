@@ -1,0 +1,8 @@
+{
+  "name": "CivicDesk — Local Government Agency Information System",
+  "description": "Citizen service request processing, application tracking, applicant directory, and official release log system for a local government office.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
